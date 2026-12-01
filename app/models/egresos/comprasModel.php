@@ -912,66 +912,52 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
             // Consultas preparadas reutilizables
             $sqlPend = "SELECT COALESCE(SUM(cantidad_pendiente), 0) AS pendiente
-                    FROM faltantes_ingreso
-                    WHERE compra_id = ? AND producto_id = ?";
+                FROM faltantes_ingreso
+                WHERE compra_id = ? AND producto_id = ?";
             $stmtPend = $this->db->prepare($sqlPend);
 
             $sqldc = "SELECT id, cantidad_faltante, cantidad_excedente, precio_unitario, subtotal
-                  FROM detalle_compra
-                  WHERE compra_id = ? AND producto_id = ?";
+              FROM detalle_compra
+              WHERE compra_id = ? AND producto_id = ?";
             $stmtdc = $this->db->prepare($sqldc);
 
             $sqlInv = "INSERT INTO inventario (almacen_id, producto_id, stock)
-                   VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE stock = stock + VALUES(stock)";
+               VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE stock = stock + VALUES(stock)";
             $stmtInv = $this->db->prepare($sqlInv);
 
-            $sqlUltimoLote = "SELECT ls.id AS lote_id
-                          FROM lotes_ingresos_detalle lid
-                          INNER JOIN detalle_compra dc ON lid.detalle_compra_id = dc.id
-                          INNER JOIN lotes_stock ls ON lid.lote_id = ls.id
-                          WHERE dc.compra_id = ?
-                            AND dc.producto_id = ?
-                            AND ls.almacen_id = ?
-                          ORDER BY lid.id DESC, ls.id DESC
-                          LIMIT 1";
-            $stmtUltimoLote = $this->db->prepare($sqlUltimoLote);
-
-            $sqlUpdLote = "UPDATE lotes_stock
-                       SET cantidad_inicial = cantidad_inicial + ?,
-                           cantidad_actual = cantidad_actual + ?,
-                           estado_lote = 'activo'
-                       WHERE id = ?";
-            $stmtUpdLote = $this->db->prepare($sqlUpdLote);
-
             $sqlL = "INSERT INTO lotes_stock
-                 (producto_id, almacen_id, codigo_lote, cantidad_inicial, cantidad_actual, precio_compra_unitario, estado_lote)
-                 VALUES (?, ?, ?, ?, ?, ?, 'activo')";
+             (producto_id, almacen_id, codigo_lote, cantidad_inicial, cantidad_actual, precio_compra_unitario, estado_lote)
+             VALUES (?, ?, ?, ?, ?, ?, 'activo')";
             $stmtL = $this->db->prepare($sqlL);
 
             $sqlLI = "INSERT INTO lotes_ingresos_detalle
-                  (lote_id, detalle_compra_id, cantidad_recibida, costo_aplicado)
-                  VALUES (?, ?, ?, ?)";
+              (lote_id, detalle_compra_id, cantidad_recibida, costo_aplicado)
+              VALUES (?, ?, ?, ?)";
             $stmtLI = $this->db->prepare($sqlLI);
 
             $sqlK = "INSERT INTO movimientos (producto_id, tipo, cantidad, almacen_destino_id, usuario_registra_id, referencia_id, observaciones)
-                 VALUES (?, 'entrada', ?, ?, ?, ?, ?)";
+             VALUES (?, 'entrada', ?, ?, ?, ?, ?)";
             $stmtK = $this->db->prepare($sqlK);
 
             $sqlUpdFalt = "UPDATE faltantes_ingreso
-                       SET cantidad_pendiente = GREATEST(0, cantidad_pendiente - ?)
-                       WHERE compra_id = ? AND producto_id = ?";
+                   SET cantidad_pendiente = GREATEST(0, cantidad_pendiente - ?)
+                   WHERE compra_id = ? AND producto_id = ?";
             $stmtUpdFalt = $this->db->prepare($sqlUpdFalt);
 
             $sqlUpdDet = "UPDATE detalle_compra
-                      SET cantidad_faltante = ?,
-                          cantidad_excedente = cantidad_excedente + ?
-                      WHERE id = ?";
+                  SET cantidad_faltante = ?,
+                      cantidad_excedente = cantidad_excedente + ?
+                  WHERE id = ?";
             $stmtUpdDet = $this->db->prepare($sqlUpdDet);
+
+            $correlativoIngreso = 0;
+            $precioExcedente = 0.0;
+            $costoExcedente = 0.0;
 
             foreach ($distribucion as $p_id => $almacenes) {
                 $p_id = intval($p_id);
 
-                $totalSolicitadoProducto = 0;
+                $totalSolicitadoProducto = 0.0;
                 foreach ($almacenes as $cantidad) {
                     $cant = floatval($cantidad);
                     if ($cant > 0) {
@@ -996,13 +982,14 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                 $precio_unitario = floatval($resdc['precio_unitario'] ?? 0);
                 $subtotal = floatval($resdc['subtotal'] ?? 0);
 
-                // Calcular cuánto supera el ingreso a lo pendiente (con margen decimal 1e-4)
-                $excedenteAjuste = 0.0;
+                // Excedente total del producto en este ingreso
+                $excedenteRestante = 0.0;
                 if ($totalSolicitadoProducto - $pendienteActual > 1e-4) {
-                    $excedenteAjuste = round($totalSolicitadoProducto - $pendienteActual, 4);
+                    $excedenteRestante = round($totalSolicitadoProducto - $pendienteActual, 4);
                 }
+                $excedenteAjuste = $excedenteRestante;
 
-                $total_recibido_producto = 0;
+                $total_recibido_producto = 0.0;
 
                 foreach ($almacenes as $alm_id => $cantidad) {
                     $alm_id = intval($alm_id);
@@ -1011,38 +998,48 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
                         continue;
                     }
 
+                    $correlativoIngreso++;
                     $total_recibido_producto += $cantidad;
+
+                    // Excedente asignado a este ingreso en el almacén
+                    $excedenteEnIngreso = 0.0;
+                    if ($excedenteRestante > 0) {
+                        $excedenteEnIngreso = round(min($cantidad, $excedenteRestante), 4);
+                        $excedenteRestante = round($excedenteRestante - $excedenteEnIngreso, 4);
+                    }
+
+                    // Cantidad regular del nuevo lote (con precio de compra normal)
+                    $cantidadNuevoLote = round($cantidad - $excedenteEnIngreso, 4);
 
                     // A. Actualizar Inventario en el almacén destino
                     $stmtInv->bind_param("iid", $alm_id, $p_id, $cantidad);
                     $stmtInv->execute();
 
-                    // Buscar el último lote ligado a esta compra, producto y almacén
-                    $stmtUltimoLote->bind_param("iii", $compra_id, $p_id, $alm_id);
-                    $stmtUltimoLote->execute();
-                    $loteRow = $stmtUltimoLote->get_result()->fetch_assoc();
-
-                    if ($loteRow && !empty($loteRow['lote_id'])) {
-                        $lote_id = intval($loteRow['lote_id']);
-
-                        // Sumar al lote existente (cantidad_inicial y cantidad_actual)
-                        $stmtUpdLote->bind_param("ddi", $cantidad, $cantidad, $lote_id);
-                        $stmtUpdLote->execute();
-                    } else {
-                        // Si el almacén destino aún no tiene lote de esta compra/producto, se crea
-                        $codigo_lote = "LOTE-A-" . $compra_id . "-" . $p_id . "-" . $alm_id;
-                        $stmtL->bind_param("iisddd", $p_id, $alm_id, $codigo_lote, $cantidad, $cantidad, $precio_unitario);
+                    // 1) Nuevo lote para la cantidad normal
+                    if ($cantidadNuevoLote > 0) {
+                        $codigo_lote = "LOTE-A-" . $compra_id . "-" . $p_id . "-" . $alm_id . "-" . date('YmdHis') . "-" . $correlativoIngreso;
+                        $stmtL->bind_param("iisddd", $p_id, $alm_id, $codigo_lote, $cantidadNuevoLote, $cantidadNuevoLote, $precio_unitario);
                         $stmtL->execute();
-                        $lote_id = $stmtL->insert_id;
+                        $nuevoLoteId = intval($stmtL->insert_id);
+
+                        $stmtLI->bind_param("iidd", $nuevoLoteId, $id_dc, $cantidadNuevoLote, $subtotal);
+                        $stmtLI->execute();
                     }
 
-                    // Trazabilidad en lotes_ingresos_detalle
-                    $stmtLI->bind_param("iidd", $lote_id, $id_dc, $cantidad, $subtotal);
-                    $stmtLI->execute();
+                    // 2) Nuevo lote independiente para el excedente (precio_compra_unitario = 0)
+                    if ($excedenteEnIngreso > 0) {
+                        $codigo_lote_exc = "LOTE-A-" . $compra_id . "-" . $p_id . "-" . $alm_id . "-" . date('YmdHis') . "-" . $correlativoIngreso . "-EXC";
+                        $stmtL->bind_param("iisddd", $p_id, $alm_id, $codigo_lote_exc, $excedenteEnIngreso, $excedenteEnIngreso, $precioExcedente);
+                        $stmtL->execute();
+                        $loteExcId = intval($stmtL->insert_id);
+
+                        $stmtLI->bind_param("iidd", $loteExcId, $id_dc, $excedenteEnIngreso, $costoExcedente);
+                        $stmtLI->execute();
+                    }
 
                     // B. Registrar Movimiento (Kardex)
-                    $obs = $excedenteAjuste > 0
-                        ? "Entrada Faltante + Excedente ($excedenteAjuste) (Compra: $folio)"
+                    $obs = $excedenteEnIngreso > 0
+                        ? "Entrada Faltante ($cantidadNuevoLote) + Lote Excedente precio 0 ($excedenteEnIngreso) (Compra: $folio)"
                         : "Entrada Faltante (Compra: $folio)";
                     $stmtK->bind_param("idiiis", $p_id, $cantidad, $alm_id, $user_id, $compra_id, $obs);
                     $stmtK->execute();
@@ -1206,6 +1203,233 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         } catch (Exception $e) {
             $this->db->rollback();
             return ['success' => false, 'message' => "Error al cancelar: " . $e->getMessage()];
+        }
+    }
+    public function eliminarIngresoPorLote($lote_id, $user_id)
+    {
+        $lote_id = intval($lote_id);
+        $user_id = intval($user_id);
+
+        // Drenar cualquier resultado pendiente antes de iniciar la transacción
+        while ($this->db->more_results()) {
+            if ($this->db->next_result()) {
+                $extra = $this->db->use_result();
+                if ($extra instanceof mysqli_result) {
+                    $extra->free();
+                }
+            }
+        }
+
+        $this->db->begin_transaction();
+        try {
+            // 1. Obtener y bloquear el lote
+            $sqlLote = "SELECT id, producto_id, almacen_id, codigo_lote, cantidad_inicial, cantidad_actual, precio_compra_unitario
+                    FROM lotes_stock
+                    WHERE id = ?
+                    FOR UPDATE";
+            $stmtLote = $this->db->prepare($sqlLote);
+            if (!$stmtLote) {
+                throw new Exception("Error al consultar lote: " . $this->db->error);
+            }
+            $stmtLote->bind_param("i", $lote_id);
+            $stmtLote->execute();
+            $resLote = $stmtLote->get_result();
+            $lote = $resLote->fetch_assoc();
+            $resLote->free();
+            $stmtLote->close();
+
+            if (!$lote) {
+                throw new Exception("El lote #{$lote_id} no existe.");
+            }
+
+            $p_id = intval($lote['producto_id']);
+            $a_id = intval($lote['almacen_id']);
+            $cantIni = floatval($lote['cantidad_inicial']);
+            $cantAct = floatval($lote['cantidad_actual']);
+            $precioLote = floatval($lote['precio_compra_unitario']);
+
+            // Evitar borrar un lote que ya tuvo salidas/consumos
+            if ($cantAct + 1e-4 < $cantIni) {
+                throw new Exception("No se puede eliminar el ingreso: el lote #{$lote_id} ya tiene salidas registradas.");
+            }
+
+            // 2. Obtener trazabilidad en lotes_ingresos_detalle y detalle_compra
+            $sqlLID = "SELECT lid.id AS lid_id, lid.detalle_compra_id, lid.cantidad_recibida,
+                          dc.compra_id, dc.cantidad_faltante, dc.cantidad_excedente
+                   FROM lotes_ingresos_detalle lid
+                   INNER JOIN detalle_compra dc ON dc.id = lid.detalle_compra_id
+                   WHERE lid.lote_id = ?
+                   ORDER BY lid.id DESC
+                   LIMIT 1";
+            $stmtLID = $this->db->prepare($sqlLID);
+            if (!$stmtLID) {
+                throw new Exception("Error al consultar trazabilidad del lote: " . $this->db->error);
+            }
+            $stmtLID->bind_param("i", $lote_id);
+            $stmtLID->execute();
+            $resLID = $stmtLID->get_result();
+            $traza = $resLID->fetch_assoc();
+            $resLID->free();
+            $stmtLID->close();
+
+            if (!$traza) {
+                throw new Exception("No se encontró trazabilidad en lotes_ingresos_detalle para el lote #{$lote_id}.");
+            }
+
+            $id_dc = intval($traza['detalle_compra_id']);
+            $compra_id = intval($traza['compra_id']);
+            $cantRevertir = floatval($traza['cantidad_recibida'] ?? $cantIni);
+            $faltanteActualDC = floatval($traza['cantidad_faltante']);
+            $excedenteActualDC = floatval($traza['cantidad_excedente']);
+
+            // Bloquear detalle_compra
+            $stmtLockDC = $this->db->prepare("SELECT id FROM detalle_compra WHERE id = ? FOR UPDATE");
+            if (!$stmtLockDC) {
+                throw new Exception("Error al bloquear detalle_compra: " . $this->db->error);
+            }
+            $stmtLockDC->bind_param("i", $id_dc);
+            $stmtLockDC->execute();
+            $resLockDC = $stmtLockDC->get_result();
+            $resLockDC->free();
+            $stmtLockDC->close();
+
+            // 3. Buscar el movimiento exacto usando referencia_id (compra_id), producto_id, almacen_destino_id y cantidad ≈ cantidad_inicial
+            $sqlMov = "SELECT id, cantidad
+                   FROM movimientos
+                   WHERE tipo = 'entrada'
+                     AND referencia_id = ?
+                     AND producto_id = ?
+                     AND almacen_destino_id = ?
+                     AND ABS(cantidad - ?) <= 0.0001
+                   ORDER BY id DESC
+                   LIMIT 1
+                   FOR UPDATE";
+            $stmtMov = $this->db->prepare($sqlMov);
+            if (!$stmtMov) {
+                throw new Exception("Error al buscar movimiento: " . $this->db->error);
+            }
+            $stmtMov->bind_param("iiid", $compra_id, $p_id, $a_id, $cantIni);
+            $stmtMov->execute();
+            $resMov = $stmtMov->get_result();
+            $mov = $resMov->fetch_assoc();
+            $resMov->free();
+            $stmtMov->close();
+
+            // 4. Eliminar trazabilidad en lotes_ingresos_detalle y eliminar el lote de lotes_stock
+            $stmtDelLID = $this->db->prepare("DELETE FROM lotes_ingresos_detalle WHERE lote_id = ? AND detalle_compra_id = ?");
+            if (!$stmtDelLID) {
+                throw new Exception("Error al borrar trazabilidad: " . $this->db->error);
+            }
+            $stmtDelLID->bind_param("ii", $lote_id, $id_dc);
+            $stmtDelLID->execute();
+            $stmtDelLID->close();
+
+            $stmtDelLote = $this->db->prepare("DELETE FROM lotes_stock WHERE id = ?");
+            if (!$stmtDelLote) {
+                throw new Exception("Error al borrar lote: " . $this->db->error);
+            }
+            $stmtDelLote->bind_param("i", $lote_id);
+            $stmtDelLote->execute();
+            $stmtDelLote->close();
+
+            // 5. Descontar del inventario
+            $stmtInv = $this->db->prepare("UPDATE inventario SET stock = GREATEST(0, stock - ?) WHERE producto_id = ? AND almacen_id = ?");
+            if (!$stmtInv) {
+                throw new Exception("Error al actualizar inventario: " . $this->db->error);
+            }
+            $stmtInv->bind_param("dii", $cantRevertir, $p_id, $a_id);
+            $stmtInv->execute();
+            $stmtInv->close();
+
+            // 6. Revertir detalle_compra (si el lote tenía precio 0, era excedente; si no, era faltante recuperado)
+            $esExcedente = (abs($precioLote) <= 1e-4);
+
+            $excedenteRevertir = $esExcedente
+                ? min($excedenteActualDC, round($cantRevertir, 4))
+                : 0.0;
+
+            $faltanteRestaurar = $esExcedente
+                ? 0.0
+                : round($cantRevertir, 4);
+
+            $nuevoFaltanteDC = round($faltanteActualDC + $faltanteRestaurar, 4);
+            $nuevoExcedenteDC = max(0.0, round($excedenteActualDC - $excedenteRevertir, 4));
+
+            $stmtUpdDC = $this->db->prepare("UPDATE detalle_compra SET cantidad_faltante = ?, cantidad_excedente = ? WHERE id = ?");
+            if (!$stmtUpdDC) {
+                throw new Exception("Error al actualizar detalle_compra: " . $this->db->error);
+            }
+            $stmtUpdDC->bind_param("ddi", $nuevoFaltanteDC, $nuevoExcedenteDC, $id_dc);
+            $stmtUpdDC->execute();
+            $stmtUpdDC->close();
+
+            // 7. Restaurar faltantes_ingreso y marcar compras.tiene_faltantes = 1 si aplica
+            if ($faltanteRestaurar > 0) {
+                $stmtUpdFalt = $this->db->prepare("UPDATE faltantes_ingreso SET cantidad_pendiente = cantidad_pendiente + ? WHERE compra_id = ? AND producto_id = ?");
+                if (!$stmtUpdFalt) {
+                    throw new Exception("Error al actualizar faltantes_ingreso: " . $this->db->error);
+                }
+                $stmtUpdFalt->bind_param("dii", $faltanteRestaurar, $compra_id, $p_id);
+                $stmtUpdFalt->execute();
+                $afectadasFalt = $stmtUpdFalt->affected_rows;
+                $stmtUpdFalt->close();
+
+                if ($afectadasFalt === 0) {
+                    $stmtInsFalt = $this->db->prepare("INSERT INTO faltantes_ingreso (compra_id, producto_id, cantidad_pendiente) VALUES (?, ?, ?)");
+                    if (!$stmtInsFalt) {
+                        throw new Exception("Error al insertar faltantes_ingreso: " . $this->db->error);
+                    }
+                    $stmtInsFalt->bind_param("iid", $compra_id, $p_id, $faltanteRestaurar);
+                    $stmtInsFalt->execute();
+                    $stmtInsFalt->close();
+                }
+
+                $stmtUpdCompra = $this->db->prepare("UPDATE compras SET tiene_faltantes = 1 WHERE id = ?");
+                if (!$stmtUpdCompra) {
+                    throw new Exception("Error al actualizar compras: " . $this->db->error);
+                }
+                $stmtUpdCompra->bind_param("i", $compra_id);
+                $stmtUpdCompra->execute();
+                $stmtUpdCompra->close();
+            }
+
+            // 8. Eliminar el movimiento encontrado
+            if ($mov) {
+                $movId = intval($mov['id']);
+                $stmtDelMov = $this->db->prepare("DELETE FROM movimientos WHERE id = ?");
+                if (!$stmtDelMov) {
+                    throw new Exception("Error al eliminar movimiento: " . $this->db->error);
+                }
+                $stmtDelMov->bind_param("i", $movId);
+                $stmtDelMov->execute();
+                $stmtDelMov->close();
+            }
+
+            $this->db->commit();
+            return [
+                'success' => true,
+                'message' => "Ingreso del lote #{$lote_id} eliminado de todas las tablas correctamente."
+            ];
+
+        } catch (Exception $e) {
+            if ($this->db->errno === 0) {
+                $this->db->rollback();
+            } else {
+                // Intentar rollback solo si la conexión no está desincronizada; si lo está, drenar primero
+                while ($this->db->more_results()) {
+                    if ($this->db->next_result()) {
+                        $extra = $this->db->use_result();
+                        if ($extra instanceof mysqli_result) {
+                            $extra->free();
+                        }
+                    }
+                }
+                @$this->db->rollback();
+            }
+            return [
+                'success' => false,
+                'message' => "Error al eliminar el ingreso: " . $e->getMessage()
+            ];
         }
     }
 }

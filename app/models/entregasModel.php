@@ -252,9 +252,10 @@ class EntregaModel
             while ($cantidad_restante > 0 && $lote = $resLotes->fetch_assoc()) {
                 $lote_id = $lote['id'];
                 $stock_lote = floatval($lote['cantidad_actual']);
-                $costo_historico = $lote['precio_compra_unitario'];
+
 
                 $a_tomar = min($cantidad_restante, $stock_lote);
+                $costo_historico = $lote['precio_compra_unitario'];
                 $nuevo_stock_lote = $stock_lote - $a_tomar;
                 $nuevo_estado = ($nuevo_stock_lote <= 0) ? 'agotado' : 'activo';
 

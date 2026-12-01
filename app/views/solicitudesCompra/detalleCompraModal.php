@@ -469,11 +469,30 @@
 
                 var detalleMovimientos = '';
                 if (item.desglose_movimientos) {
-                    detalleMovimientos = '<div class="mt-1 text-uppercase cfcd-label-muted fw-bold" style="font-size:.6rem;">Rastreo de Entradas:</div>';
-                    item.desglose_movimientos.split('||').forEach(function (mov) {
-                        detalleMovimientos += '<div class="small p-1 mb-1 cfcd-rastreo-item border-start border-success border-3 rounded-end shadow-sm">'
-                            + '<i class="bi bi-arrow-right text-success"></i> '
-                            + item.producto_id + ' ' + mov + ' ' + item.unidad_medida + '</div>';
+                    const movimientos = item.desglose_movimientos.split('||');
+                    detalleMovimientos = '<div class="mt-1 text-uppercase text-body-secondary fw-bold" style="font-size: 0.6rem;">Rastreo de Entradas:</div>';
+
+                    movimientos.forEach(mov => {
+                        const matchId = mov.match(/ID:(\d+)/i);
+                        const loteId = matchId ? parseInt(matchId[1], 10) : null;
+
+                        const btnEliminar = loteId
+                            ? `<button type="button"
+                       class="btn btn-outline-danger btn-sm py-0 px-1 ms-2"
+                       style="font-size: 0.65rem;"
+                       title="Eliminar ingreso del lote #${loteId}"
+                       onclick="confirmarEliminarIngresoLote(${loteId})">
+                   <i class="bi bi-trash"></i> Eliminar
+               </button>`
+                            : '';
+
+                        detalleMovimientos += `
+        <div class="small p-1 mb-1 bg-white border-start border-success border-3 shadow-sm d-flex justify-content-between align-items-center" style="font-size: 0.7rem;">
+            <div>
+                <i class="bi bi-arrow-right text-success"></i>${item.producto_id} ${mov} ${item.unidad_medida}
+            </div>
+            ${btnEliminar}
+        </div>`;
                     });
                 }
 
@@ -784,4 +803,65 @@
         window.CFCD_CONFIG = CFCD;
 
     })(window, document);
+    async function confirmarEliminarIngresoLote(loteId) {
+        if (!loteId) return;
+
+        const confirmResult = await Swal.fire({
+            title: `¿Eliminar ingreso del lote #${loteId}?`,
+            text: "Se revertirá el stock, trazabilidad, faltantes y movimiento asociado sin cancelar la compra.",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#d33",
+            cancelButtonColor: "#6c757d",
+            confirmButtonText: "Sí, eliminar",
+            cancelButtonText: "Cancelar"
+        });
+
+        if (!confirmResult.isConfirmed) return;
+
+        Swal.fire({
+            title: "Procesando...",
+            text: "Revirtiendo ingreso por lote",
+            allowOutsideClick: false,
+            didOpen: () => Swal.showLoading()
+        });
+
+        try {
+            const formData = new URLSearchParams();
+            formData.append("action", "eliminarIngresoPorLote");
+            formData.append("lote_id", loteId);
+
+            const response = await fetch("/cfsistem/app/controllers/egresosController.php", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                body: formData.toString()
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                await Swal.fire({
+                    title: "¡Eliminado!",
+                    text: data.message || "Ingreso por lote eliminado correctamente.",
+                    icon: "success"
+                });
+                // Aquí recarga tu tabla o modal de compra/faltantes si tienes una función, ej.:
+                // cargarDetalleCompra(compraId);
+            } else {
+                Swal.fire({
+                    title: "No se pudo eliminar",
+                    text: data.message || "Ocurrió un error al revertir el ingreso.",
+                    icon: "error"
+                });
+            }
+        } catch (error) {
+            Swal.fire({
+                title: "Error de conexión",
+                text: "No se pudo comunicar con egresosController.php: " + error.message,
+                icon: "error"
+            });
+        }
+    }
 </script>

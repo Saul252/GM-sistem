@@ -496,12 +496,7 @@
                 // 🔥 SOLO refrescar Select2 (NO destruir, NO re-inicializar)
                 $(select).trigger('change.select2');
 
-                // Autoselección del primer cliente
-                if (clientesFiltrados.length > 0) {
-                    $('#cliente_id').val(clientesFiltrados[0].id).trigger('change');
-                } else {
-                    $('#cliente_id').val(null).trigger('change');
-                }
+
 
             } else {
                 select.innerHTML = '<option value="">No se pudieron cargar los usuarios</option>';

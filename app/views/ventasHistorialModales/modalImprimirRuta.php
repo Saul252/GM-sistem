@@ -457,11 +457,11 @@
             <table class="table tabla-orden align-middle mb-0">
                 <thead>
                     <tr>
-                        <th style="width: 15%">CÓDIGO</th>
-                        <th style="width: 53%">PRODUCTO</th>
+                        <th style="width: 10%">NUMERO</th>
+                        <th style="width: 44%">PRODUCTO</th>
                         <th style="width: 16%" class="text-end">CANTIDAD</th>
-                        <th style="width: 16%" class="text-center">UNIDAD</th>
-                        <th style="width: 16%" class="text-center no-print-lote">LOTE</th>
+                        <th style="width: 10%" class="text-center">UNIDAD</th>
+                        <th style="width: 20%" class="text-center no-print-lote">LOTE</th>
                     </tr>
                 </thead>
                 <tbody>

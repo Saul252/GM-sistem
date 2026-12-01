@@ -585,7 +585,23 @@ if ($action === 'procesarAjusteFaltante') {
     }
     exit;
 }
+if ($action === 'eliminarIngresoPorLote') {
+    header('Content-Type: application/json; charset=utf-8');
+    try {
+        $lote_id = intval($_POST['lote_id'] ?? $_GET['lote_id'] ?? 0);
+        $user_id = intval($_SESSION['usuario_id'] ?? 1);
 
+        if ($lote_id <= 0) {
+            throw new Exception("ID de lote no válido.");
+        }
+
+        $res = $comprasModel->eliminarIngresoPorLote($lote_id, $user_id);
+        echo json_encode($res);
+    } catch (Exception $e) {
+        echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    }
+    exit;
+}
 if ($action === 'getSiguienteFolioGasto') {
     if (ob_get_length())
         ob_clean();

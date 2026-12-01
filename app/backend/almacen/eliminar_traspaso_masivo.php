@@ -2,6 +2,9 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
+// Cualquier error de MySQL lanza excepción (necesario para que el rollback funcione)
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
 $base_path = $_SERVER['DOCUMENT_ROOT'] . '/cfsistem';
 require_once $base_path . '/includes/auth.php';
 require_once $base_path . '/config/conexion.php';
@@ -13,9 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// Recibimos el id_traspaso_id que viene por POST
 $id_traspaso_id = intval($_POST['id_traspaso_id'] ?? 0);
-
 if ($id_traspaso_id <= 0) {
     echo json_encode(['status' => 'error', 'message' => 'ID de traspaso masivo inválido.']);
     exit;
@@ -23,118 +24,180 @@ if ($id_traspaso_id <= 0) {
 
 $conexion->begin_transaction();
 
+$etapa = 'inicio';   // para saber en qué paso falló
+$advertencias = [];  // devoluciones que usaron el lote de respaldo
+
 try {
-    // 1. Buscar todos los movimientos asociados a este id_traspaso_id en la tabla traspaso_masivo
+    // 1. Movimientos del traspaso (bloqueados)
+    $etapa = 'buscar el traspaso';
     $stmtMasivo = $conexion->prepare("
-        SELECT id, movimiento_id, codigo_traspaso, estado 
-        FROM traspaso_masivo 
+        SELECT movimiento_id, codigo_traspaso, estado
+        FROM traspaso_masivo
         WHERE id_traspaso_id = ?
+        FOR UPDATE
     ");
     $stmtMasivo->bind_param("i", $id_traspaso_id);
     $stmtMasivo->execute();
-    $resMasivo = $stmtMasivo->get_result();
+    $filas = $stmtMasivo->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmtMasivo->close();
 
-    $movimientos_a_cancelar = [];
-    while ($row = $resMasivo->fetch_assoc()) {
-        // Opcional: Validar si ya está cancelado o si quieres omitir algún estado
-        if ($row['estado'] === 'cancelado') {
-            continue;
-        }
-        $movimientos_a_cancelar[] = intval($row['movimiento_id']);
+    if (empty($filas)) {
+        throw new Exception("No existe el traspaso masivo con ID $id_traspaso_id.");
     }
 
-    if (empty($movimientos_a_cancelar)) {
-        throw new Exception("No se encontraron movimientos activos para este traspaso masivo.");
+    $codigo = $filas[0]['codigo_traspaso'];
+    $movimientos = [];
+    foreach ($filas as $f) {
+        if ($f['estado'] !== 'cancelado') {
+            $movimientos[] = (int) $f['movimiento_id'];
+        }
     }
 
-    $traspasos_cancelados_count = 0;
+    if (empty($movimientos)) {
+        throw new Exception("El traspaso $codigo ya estaba cancelado.");
+    }
 
-    // 2. Iterar sobre cada movimiento encontrado y aplicar la cancelación individual
-    foreach ($movimientos_a_cancelar as $movimiento_id) {
+    // Sentencias reutilizables
+    $stmtMov = $conexion->prepare("
+        SELECT id, producto_id, cantidad, almacen_origen_id, tipo, usuario_recibe_id, referencia_id
+        FROM movimientos WHERE id = ? FOR UPDATE");
+    $stmtInv = $conexion->prepare("
+        UPDATE inventario SET stock = stock + ? WHERE producto_id = ? AND almacen_id = ?");
+    $stmtLoteOrig = $conexion->prepare("
+        SELECT id FROM lotes_stock
+        WHERE id = ? AND producto_id = ? AND almacen_id = ? FOR UPDATE");
+    // Respaldo 1: último lote agotado
+    $stmtLoteAgotado = $conexion->prepare("
+        SELECT id FROM lotes_stock
+        WHERE producto_id = ? AND almacen_id = ? AND estado_lote = 'agotado'
+        ORDER BY fecha_ingreso DESC, id DESC LIMIT 1 FOR UPDATE");
+    // Respaldo 2: último lote de cualquier estado
+    $stmtLoteUltimo = $conexion->prepare("
+        SELECT id FROM lotes_stock
+        WHERE producto_id = ? AND almacen_id = ?
+        ORDER BY fecha_ingreso DESC, id DESC LIMIT 1 FOR UPDATE");
+    $stmtLoteUp = $conexion->prepare("
+        UPDATE lotes_stock
+        SET cantidad_actual = cantidad_actual + ?,
+            estado_lote = IF(estado_lote = 'agotado', 'activo', estado_lote)
+        WHERE id = ?");
+    $stmtDel = $conexion->prepare("DELETE FROM movimientos WHERE id = ?");
 
-        // A. Buscar el movimiento y bloquearlo
-        $stmtMov = $conexion->prepare("
-            SELECT id, producto_id, cantidad, almacen_origen_id, tipo, usuario_recibe_id, referencia_id
-            FROM movimientos
-            WHERE id = ?
-            FOR UPDATE
-        ");
-        $stmtMov->bind_param("i", $movimiento_id);
-        $stmtMov->execute();
-        $mov = $stmtMov->get_result()->fetch_assoc();
+    $cancelados = 0;
 
-        // Si el movimiento ya no existe en la tabla movimientos, saltamos al siguiente
-        if (!$mov) {
-            continue;
-        }
+    // 2. Revertir cada movimiento
+    foreach ($movimientos as $movimiento_id) {
+        $ctx = "Movimiento $movimiento_id";
 
-        if ($mov['tipo'] !== 'traspaso') {
-            throw new Exception("El movimiento ID $movimiento_id no es de tipo traspaso.");
-        }
-        if (!empty($mov['usuario_recibe_id'])) {
-            throw new Exception("No se puede cancelar el traspaso ID $movimiento_id: ya fue recibido en destino.");
-        }
+        try {
+            // A. Leer y validar el movimiento
+            $etapa = 'leer el movimiento';
+            $stmtMov->bind_param("i", $movimiento_id);
+            $stmtMov->execute();
+            $mov = $stmtMov->get_result()->fetch_assoc();
 
-        // B. Devolver el stock global al almacén de origen en la tabla inventario
-        $stmtStock = $conexion->prepare("
-            UPDATE inventario
-            SET stock = stock + ?
-            WHERE producto_id = ? AND almacen_id = ?
-        ");
-        $stmtStock->bind_param("dii", $mov['cantidad'], $mov['producto_id'], $mov['almacen_origen_id']);
-        $stmtStock->execute();
-
-        // C. Devolver la cantidad al lote específico usando referencia_id
-        $lote_id = intval($mov['referencia_id'] ?? 0);
-        $cantidad_a_regresar = (float) $mov['cantidad'];
-
-        if ($lote_id > 0 && $cantidad_a_regresar > 0) {
-            $stmtLoteCheck = $conexion->prepare("SELECT cantidad_actual FROM lotes_stock WHERE id = ? FOR UPDATE");
-            $stmtLoteCheck->bind_param("i", $lote_id);
-            $stmtLoteCheck->execute();
-            $loteInfo = $stmtLoteCheck->get_result()->fetch_assoc();
-
-            if ($loteInfo) {
-                $nuevo_stock_lote = (float) $loteInfo['cantidad_actual'] + $cantidad_a_regresar;
-                $nuevo_estado = ($nuevo_stock_lote > 0) ? 'activo' : 'agotado';
-
-                $stmtUpLote = $conexion->prepare("
-                    UPDATE lotes_stock 
-                    SET cantidad_actual = ?, estado_lote = ? 
-                    WHERE id = ?
-                ");
-                $stmtUpLote->bind_param("dsi", $nuevo_stock_lote, $nuevo_estado, $lote_id);
-                $stmtUpLote->execute();
+            if (!$mov) {
+                throw new Exception("el movimiento no existe en la tabla movimientos.");
             }
+
+            $producto_id = (int) $mov['producto_id'];
+            $origen_id = (int) $mov['almacen_origen_id'];
+            $cantidad = (float) $mov['cantidad'];
+            $ctx = "Movimiento $movimiento_id (producto ID $producto_id)";
+
+            if ($mov['tipo'] !== 'traspaso') {
+                throw new Exception("no es de tipo traspaso.");
+            }
+            if (!empty($mov['usuario_recibe_id'])) {
+                throw new Exception("ya fue recibido en destino, no se puede cancelar.");
+            }
+            if ($cantidad <= 0) {
+                throw new Exception("tiene una cantidad inválida ($cantidad).");
+            }
+
+            // B. Devolver stock global al origen
+            $etapa = 'devolver el inventario';
+            $stmtInv->bind_param("dii", $cantidad, $producto_id, $origen_id);
+            $stmtInv->execute();
+            if ($stmtInv->affected_rows === 0) {
+                throw new Exception("no existe registro en inventario para el almacén origen ID $origen_id.");
+            }
+
+            // C. Devolver al lote
+            $etapa = 'devolver al lote';
+            $lote_destino = 0;
+            $lote_ref = (int) ($mov['referencia_id'] ?? 0);
+
+            // C.1 Lote original (debe existir y corresponder al producto/almacén)
+            if ($lote_ref > 0) {
+                $stmtLoteOrig->bind_param("iii", $lote_ref, $producto_id, $origen_id);
+                $stmtLoteOrig->execute();
+                if ($stmtLoteOrig->get_result()->fetch_assoc()) {
+                    $lote_destino = $lote_ref;
+                }
+            }
+
+            // C.2 Respaldo: último lote agotado, y si no hay, el último lote existente
+            if ($lote_destino === 0) {
+                $stmtLoteAgotado->bind_param("ii", $producto_id, $origen_id);
+                $stmtLoteAgotado->execute();
+                $r = $stmtLoteAgotado->get_result()->fetch_assoc();
+
+                if (!$r) {
+                    $stmtLoteUltimo->bind_param("ii", $producto_id, $origen_id);
+                    $stmtLoteUltimo->execute();
+                    $r = $stmtLoteUltimo->get_result()->fetch_assoc();
+                }
+
+                if (!$r) {
+                    throw new Exception(
+                        "no hay ningún lote del producto en el almacén origen ID $origen_id " .
+                        "para devolver el material (lote original: " . ($lote_ref ?: 'sin lote') . ")."
+                    );
+                }
+
+                $lote_destino = (int) $r['id'];
+                $advertencias[] = "$ctx: el lote original " . ($lote_ref ?: '(sin lote)') .
+                    " no era válido; se devolvió al lote ID $lote_destino.";
+            }
+
+            $stmtLoteUp->bind_param("di", $cantidad, $lote_destino);
+            $stmtLoteUp->execute();
+            if ($stmtLoteUp->affected_rows === 0) {
+                throw new Exception("no se pudo actualizar el lote ID $lote_destino.");
+            }
+
+            // D. Eliminar el movimiento
+            $etapa = 'eliminar el movimiento';
+            $stmtDel->bind_param("i", $movimiento_id);
+            $stmtDel->execute();
+
+            $cancelados++;
+
+        } catch (Throwable $e) {
+            // Añade el movimiento y la etapa al mensaje y re-lanza
+            throw new Exception("$ctx — falló al $etapa: " . $e->getMessage());
         }
-
-        // D. Eliminar el movimiento principal
-        $stmtDel = $conexion->prepare("DELETE FROM movimientos WHERE id = ?");
-        $stmtDel->bind_param("i", $movimiento_id);
-        $stmtDel->execute();
-
-        $traspasos_cancelados_count++;
     }
 
-    // 3. Actualizar el estado en la tabla traspaso_masivo (por ejemplo, cambiar estado a 'cancelado' o eliminarlos)
-    // Opción A: Actualizar estado a 'cancelado'
-    $stmtUpMasivo = $conexion->prepare("UPDATE traspaso_masivo SET estado = 'cancelado' WHERE id_traspaso_id = ?");
-    $stmtUpMasivo->bind_param("i", $id_traspaso_id);
-    $stmtUpMasivo->execute();
-
-    // (O si prefieres borrarlos de la tabla masiva, descomentarías la siguiente línea en lugar de la actualización):
-    // $stmtDelMasivo = $conexion->prepare("DELETE FROM traspaso_masivo WHERE id_traspaso_id = ?");
-    // $stmtDelMasivo->bind_param("i", $id_traspaso_id);
-    // $stmtDelMasivo->execute();
+    // 3. Marcar el traspaso como cancelado
+    $etapa = 'actualizar traspaso_masivo';
+    $stmtUp = $conexion->prepare("UPDATE traspaso_masivo SET estado = 'cancelado' WHERE id_traspaso_id = ?");
+    $stmtUp->bind_param("i", $id_traspaso_id);
+    $stmtUp->execute();
 
     $conexion->commit();
 
     echo json_encode([
         'status' => 'success',
-        'message' => "Traspaso masivo cancelado con éxito. Se procesaron y revirtieron $traspasos_cancelados_count movimiento(s) a sus respectivos lotes e inventarios."
+        'message' => "Traspaso $codigo cancelado. Se revirtieron $cancelados movimiento(s).",
+        'advertencias' => $advertencias
     ]);
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
     $conexion->rollback();
-    echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+    echo json_encode([
+        'status' => 'error',
+        'message' => "No se canceló nada. " . $e->getMessage()
+    ]);
 }

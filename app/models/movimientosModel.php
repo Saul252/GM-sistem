@@ -605,25 +605,23 @@ JOIN almacenes a
     public function recibirTraspaso($movimiento_id, $usuario_id, $rol_id)
     {
         try {
-
             $this->db->begin_transaction();
 
-            // 🔹 1. Obtener movimiento
+            // 1. Movimiento
             $stmt = $this->db->prepare("
-            SELECT producto_id, cantidad, almacen_origen_id, almacen_destino_id, usuario_recibe_id, referencia_id
+            SELECT producto_id, cantidad, almacen_origen_id, almacen_destino_id,
+                   usuario_recibe_id, referencia_id
             FROM movimientos 
             WHERE id = ? 
             FOR UPDATE
         ");
             $stmt->bind_param("i", $movimiento_id);
             $stmt->execute();
-
             $mov = $stmt->get_result()->fetch_assoc();
 
             if (!$mov) {
                 throw new Exception("El movimiento no existe.");
             }
-
             if ($mov['usuario_recibe_id'] !== null) {
                 throw new Exception("Este traspaso ya fue recibido.");
             }
@@ -632,50 +630,60 @@ JOIN almacenes a
             $dest_id = (int) $mov['almacen_destino_id'];
             $orig_id = (int) $mov['almacen_origen_id'];
             $cantidad = (float) $mov['cantidad'];
-            $loteSeleccionado = (float) $mov['referencia_id'];
 
-            // =========================================
-            // 🔹 1.b Producto (SKU) con lock + conteo de lotes
-            // =========================================
-            $stmtProd = $this->db->prepare("
-            SELECT id, sku, nombre
-            FROM productos
-            WHERE id = ?
-            FOR UPDATE
-        ");
+            // ✅ CORREGIDO: el lote origen viene de referencia_id (INT, no float)
+            $loteOrigenId = (int) $mov['referencia_id'];
+            if ($loteOrigenId <= 0) {
+                throw new Exception("El movimiento no tiene un lote origen válido (referencia_id = {$mov['referencia_id']}).");
+            }
+
+            // 2. Producto + conteo lotes
+            $stmtProd = $this->db->prepare("SELECT id, sku, nombre FROM productos WHERE id = ? FOR UPDATE");
             $stmtProd->bind_param("i", $p_id);
             $stmtProd->execute();
             $prod = $stmtProd->get_result()->fetch_assoc();
-
             if (!$prod) {
                 throw new Exception("El producto $p_id no existe.");
             }
-
             $skuRaw = $prod['sku'] ?? '';
 
-            $stmtCount = $this->db->prepare("
-            SELECT COUNT(*) AS total
-            FROM lotes_stock
-            WHERE producto_id = ?
-        ");
+            $stmtCount = $this->db->prepare("SELECT COUNT(*) AS total FROM lotes_stock WHERE producto_id = ?");
             $stmtCount->bind_param("i", $p_id);
             $stmtCount->execute();
             $totalLotes = (int) ($stmtCount->get_result()->fetch_assoc()['total'] ?? 0);
 
-            // Prefijo: primeros 4 caracteres alfanuméricos del SKU, en mayúsculas
             $skuLimpio = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $skuRaw));
             $skuPrefix = substr($skuLimpio, 0, 4);
             if ($skuPrefix === '' || $skuPrefix === false) {
                 $skuPrefix = 'PROD';
             }
-
             $siguienteLote = $totalLotes + 1;
 
-            // =========================================
-            // 🔻 CREAR LOTE EN DESTINO — T-<SKU4>-<N>
-            // =========================================
+            // 3. ✅ Obtener precio del LOTE ORIGEN (con lock)
+            $stmtPrecioOrigen = $this->db->prepare("
+            SELECT precio_compra_unitario, almacen_id
+            FROM lotes_stock 
+            WHERE id = ? 
+            FOR UPDATE
+        ");
+            $stmtPrecioOrigen->bind_param("i", $loteOrigenId);
+            $stmtPrecioOrigen->execute();
+            $loteOrigenData = $stmtPrecioOrigen->get_result()->fetch_assoc();
+            $stmtPrecioOrigen->close();
+
+            if (!$loteOrigenData) {
+                throw new Exception("El lote origen (ID $loteOrigenId) no existe.");
+            }
+            // Validación opcional pero MUY recomendable
+            if ((int) $loteOrigenData['almacen_id'] !== $orig_id) {
+                throw new Exception("El lote origen no pertenece al almacén de origen del movimiento.");
+            }
+
+            // ✅ Precio heredado del origen
+            $precio_final = (float) $loteOrigenData['precio_compra_unitario'];
+
+            // 4. Crear lote destino CON el precio heredado
             $codigo_lote = 'T-' . $skuPrefix . '-' . $siguienteLote;
-            $precio_final = 0;
 
             $stmtNewLote = $this->db->prepare("
             INSERT INTO lotes_stock (
@@ -684,7 +692,6 @@ JOIN almacenes a
                 precio_compra_unitario, estado_lote
             ) VALUES (?, ?, ?, ?, ?, ?, 'activo')
         ");
-
             $stmtNewLote->bind_param(
                 "iisddd",
                 $p_id,
@@ -692,35 +699,24 @@ JOIN almacenes a
                 $codigo_lote,
                 $cantidad,
                 $cantidad,
-                $precio_final
+                $precio_final   // ✅ precio real
             );
             $stmtNewLote->execute();
-
             $idLoteNuevo = $this->db->insert_id;
 
-            // =========================================
-            // 🔻 KARDEX
-            // =========================================
+            // 5. ✅ Kardex con lote_origen REAL
             $observaciones = 'Arribo autorizado';
 
             $stmtKardex = $this->db->prepare("
             INSERT INTO kardex_movimientos_lotes (
-                movimiento_id,
-                lote_origen_id,
-                lote_destino_id,
-                producto_id,
-                cantidad,
-                usuario_id,
-                observaciones
+                movimiento_id, lote_origen_id, lote_destino_id,
+                producto_id, cantidad, usuario_id, observaciones
             ) VALUES (?, ?, ?, ?, ?, ?, ?)
         ");
-
-            $loteOrigen = 0;
-
             $stmtKardex->bind_param(
                 "iiiidis",
                 $movimiento_id,
-                $loteOrigen,
+                $loteOrigenId,      // ✅ AHORA SÍ: el lote origen real, no 0
                 $idLoteNuevo,
                 $p_id,
                 $cantidad,
@@ -729,70 +725,54 @@ JOIN almacenes a
             );
             $stmtKardex->execute();
 
-            // =========================================
-            // 🔻 INVENTARIO DESTINO
-            // =========================================
+            // 6. Inventario destino (sin cambios)
             $stmtInv = $this->db->prepare("
             INSERT INTO inventario (almacen_id, producto_id, stock, stock_minimo, stock_maximo)
             VALUES (?, ?, ?, 0, 0)
             ON DUPLICATE KEY UPDATE stock = stock + ?
         ");
-
             $stmtInv->bind_param("iidd", $dest_id, $p_id, $cantidad, $cantidad);
             $stmtInv->execute();
 
-            // =========================================
-            // 🔻 PRECIOS (SI NO EXISTEN)
-            // =========================================
+            // 7. Precios (sin cambios)
             $check = $this->db->prepare("
-            SELECT id 
-            FROM precios_producto 
-            WHERE producto_id = ? AND almacen_id = ?
+            SELECT id FROM precios_producto WHERE producto_id = ? AND almacen_id = ?
         ");
             $check->bind_param("ii", $p_id, $dest_id);
             $check->execute();
-
             if ($check->get_result()->num_rows === 0) {
-
                 $copy = $this->db->prepare("
                 INSERT INTO precios_producto (
-                    producto_id, almacen_id, 
+                    producto_id, almacen_id,
                     precio_minorista, precio_mayorista, precio_distribuidor
                 )
-                SELECT 
-                    producto_id, ?, 
-                    precio_minorista, precio_mayorista, precio_distribuidor
-                FROM precios_producto 
+                SELECT producto_id, ?, precio_minorista, precio_mayorista, precio_distribuidor
+                FROM precios_producto
                 WHERE producto_id = ? AND almacen_id = ?
                 LIMIT 1
             ");
-
                 $copy->bind_param("iii", $dest_id, $p_id, $orig_id);
                 $copy->execute();
             }
 
-            // =========================================
-            // 🔻 FINALIZAR MOVIMIENTO
-            // =========================================
+            // 8. Finalizar movimiento (sin cambios)
             if ($rol_id == 1) {
                 $stmtFin = $this->db->prepare("
-                UPDATE movimientos 
+                UPDATE movimientos
                 SET usuario_recibe_id = ?, usuario_autoriza_id = ?, fecha = CURRENT_TIMESTAMP
                 WHERE id = ?
             ");
                 $stmtFin->bind_param("iii", $usuario_id, $usuario_id, $movimiento_id);
             } else {
                 $stmtFin = $this->db->prepare("
-                UPDATE movimientos 
+                UPDATE movimientos
                 SET usuario_recibe_id = ?, fecha = CURRENT_TIMESTAMP
                 WHERE id = ?
             ");
                 $stmtFin->bind_param("ii", $usuario_id, $movimiento_id);
             }
-
             $stmtFin->execute();
 
-            // 🔹 COMMIT
             $this->db->commit();
 
             return [
@@ -801,11 +781,8 @@ JOIN almacenes a
             ];
 
         } catch (Exception $e) {
-
             $this->db->rollback();
-
             error_log("ERROR recibirTraspaso: " . $e->getMessage());
-
             return [
                 'status' => false,
                 'message' => $e->getMessage()
@@ -815,10 +792,9 @@ JOIN almacenes a
     public function recibirTraspasoMasivo($id_traspaso_id, $usuario_id, $rol_id)
     {
         try {
-
             $this->db->begin_transaction();
 
-            // 🔹 1. Obtener la cabecera del traspaso masivo
+            // 🔹 1. Cabecera del traspaso masivo
             $stmtTM = $this->db->prepare("
             SELECT id, codigo_traspaso, estado
             FROM traspaso_masivo
@@ -833,12 +809,11 @@ JOIN almacenes a
             if (!$tm) {
                 throw new Exception("El traspaso masivo no existe.");
             }
-
             if ($tm['estado'] === 'recibido') {
                 throw new Exception("Este traspaso masivo ya fue recibido.");
             }
 
-            // 🔹 2. Obtener todos los movimientos relacionados
+            // 🔹 2. Movimientos del traspaso
             $stmtMovs = $this->db->prepare("
             SELECT m.id
             FROM movimientos m
@@ -861,16 +836,17 @@ JOIN almacenes a
                 throw new Exception("No hay movimientos asociados a este traspaso masivo.");
             }
 
-            // 🔹 3. Recibir cada movimiento (misma lógica que recibirTraspaso)
+            // 🔹 3. Recibir cada movimiento
             foreach ($movimiento_ids as $movimiento_id) {
 
-                // 3.1 Obtener movimiento
+                // 3.1 Movimiento
                 $stmt = $this->db->prepare("
-        SELECT producto_id, cantidad, almacen_origen_id, almacen_destino_id, usuario_recibe_id, referencia_id
-        FROM movimientos 
-        WHERE id = ? 
-        FOR UPDATE
-    ");
+                SELECT producto_id, cantidad, almacen_origen_id, almacen_destino_id,
+                       usuario_recibe_id, referencia_id
+                FROM movimientos
+                WHERE id = ?
+                FOR UPDATE
+            ");
                 $stmt->bind_param("i", $movimiento_id);
                 $stmt->execute();
                 $mov = $stmt->get_result()->fetch_assoc();
@@ -878,7 +854,6 @@ JOIN almacenes a
                 if (!$mov) {
                     throw new Exception("El movimiento $movimiento_id no existe.");
                 }
-
                 if ($mov['usuario_recibe_id'] !== null) {
                     throw new Exception("El movimiento $movimiento_id ya fue recibido.");
                 }
@@ -887,15 +862,20 @@ JOIN almacenes a
                 $dest_id = (int) $mov['almacen_destino_id'];
                 $orig_id = (int) $mov['almacen_origen_id'];
                 $cantidad = (float) $mov['cantidad'];
-                $loteOrigenRef = (int) ($mov['referencia_id'] ?? 0);
 
-                // 3.1.b Producto (SKU + nombre) con lock para numerar lotes sin colisiones
+                // ✅ Validación del lote origen (obligatorio)
+                $loteOrigenId = (int) ($mov['referencia_id'] ?? 0);
+                if ($loteOrigenId <= 0) {
+                    throw new Exception("El movimiento $movimiento_id no tiene lote origen válido (referencia_id = " . ($mov['referencia_id'] ?? 'NULL') . ").");
+                }
+
+                // 3.1.b Producto + conteo lotes
                 $stmtProd = $this->db->prepare("
-        SELECT id, sku, nombre
-        FROM productos
-        WHERE id = ?
-        FOR UPDATE
-    ");
+                SELECT id, sku, nombre
+                FROM productos
+                WHERE id = ?
+                FOR UPDATE
+            ");
                 $stmtProd->bind_param("i", $p_id);
                 $stmtProd->execute();
                 $prod = $stmtProd->get_result()->fetch_assoc();
@@ -907,36 +887,52 @@ JOIN almacenes a
                 $skuRaw = $prod['sku'] ?? '';
                 $nombreProd = $prod['nombre'] ?? 'Producto';
 
-                // Conteo de lotes existentes de este producto (para el siguiente número)
                 $stmtCount = $this->db->prepare("
-        SELECT COUNT(*) AS total
-        FROM lotes_stock
-        WHERE producto_id = ?
-    ");
+                SELECT COUNT(*) AS total FROM lotes_stock WHERE producto_id = ?
+            ");
                 $stmtCount->bind_param("i", $p_id);
                 $stmtCount->execute();
                 $totalLotes = (int) ($stmtCount->get_result()->fetch_assoc()['total'] ?? 0);
 
-                // Prefijo: primeros 4 caracteres alfanuméricos del SKU, en mayúsculas
                 $skuLimpio = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $skuRaw));
                 $skuPrefix = substr($skuLimpio, 0, 4);
                 if ($skuPrefix === '' || $skuPrefix === false) {
-                    $skuPrefix = 'PROD'; // fallback si el producto no tiene SKU
+                    $skuPrefix = 'PROD';
                 }
-
                 $siguienteLote = $totalLotes + 1;
 
-                // 3.2 Crear lote en destino — código: T-<SKU4>-<N>
+                // 3.1.c ✅ Obtener precio del LOTE ORIGEN (con lock)
+                $stmtPrecioOrigen = $this->db->prepare("
+                SELECT precio_compra_unitario, almacen_id
+                FROM lotes_stock
+                WHERE id = ?
+                FOR UPDATE
+            ");
+                $stmtPrecioOrigen->bind_param("i", $loteOrigenId);
+                $stmtPrecioOrigen->execute();
+                $loteOrigenData = $stmtPrecioOrigen->get_result()->fetch_assoc();
+                $stmtPrecioOrigen->close();
+
+                if (!$loteOrigenData) {
+                    throw new Exception("El lote origen (ID $loteOrigenId) del movimiento $movimiento_id no existe.");
+                }
+                if ((int) $loteOrigenData['almacen_id'] !== $orig_id) {
+                    throw new Exception("El lote origen $loteOrigenId no pertenece al almacén de origen del movimiento $movimiento_id.");
+                }
+
+                // ✅ Precio heredado
+                $precio_final = (float) $loteOrigenData['precio_compra_unitario'];
+
+                // 3.2 Crear lote destino
                 $codigo_lote = 'T-' . $skuPrefix . '-' . $siguienteLote;
-                $precio_final = 0;
 
                 $stmtNewLote = $this->db->prepare("
-        INSERT INTO lotes_stock (
-            producto_id, almacen_id, codigo_lote,
-            cantidad_inicial, cantidad_actual,
-            precio_compra_unitario, estado_lote
-        ) VALUES (?, ?, ?, ?, ?, ?, 'activo')
-    ");
+                INSERT INTO lotes_stock (
+                    producto_id, almacen_id, codigo_lote,
+                    cantidad_inicial, cantidad_actual,
+                    precio_compra_unitario, estado_lote
+                ) VALUES (?, ?, ?, ?, ?, ?, 'activo')
+            ");
                 $stmtNewLote->bind_param(
                     "iisddd",
                     $p_id,
@@ -944,31 +940,24 @@ JOIN almacenes a
                     $codigo_lote,
                     $cantidad,
                     $cantidad,
-                    $precio_final
+                    $precio_final    // ✅ precio real
                 );
                 $stmtNewLote->execute();
-
                 $idLoteNuevo = $this->db->insert_id;
 
-                // 3.3 Kardex
+                // 3.3 Kardex con lote_origen real
                 $observaciones = 'Arribo autorizado (masivo) - ' . $nombreProd;
 
                 $stmtKardex = $this->db->prepare("
-        INSERT INTO kardex_movimientos_lotes (
-            movimiento_id,
-            lote_origen_id,
-            lote_destino_id,
-            producto_id,
-            cantidad,
-            usuario_id,
-            observaciones
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
-    ");
-
+                INSERT INTO kardex_movimientos_lotes (
+                    movimiento_id, lote_origen_id, lote_destino_id,
+                    producto_id, cantidad, usuario_id, observaciones
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ");
                 $stmtKardex->bind_param(
                     "iiiidis",
                     $movimiento_id,
-                    $loteOrigenRef,
+                    $loteOrigenId,           // ✅ lote origen real
                     $idLoteNuevo,
                     $p_id,
                     $cantidad,
@@ -979,36 +968,30 @@ JOIN almacenes a
 
                 // 3.4 Inventario destino
                 $stmtInv = $this->db->prepare("
-        INSERT INTO inventario (almacen_id, producto_id, stock, stock_minimo, stock_maximo)
-        VALUES (?, ?, ?, 0, 0)
-        ON DUPLICATE KEY UPDATE stock = stock + ?
-    ");
+                INSERT INTO inventario (almacen_id, producto_id, stock, stock_minimo, stock_maximo)
+                VALUES (?, ?, ?, 0, 0)
+                ON DUPLICATE KEY UPDATE stock = stock + ?
+            ");
                 $stmtInv->bind_param("iidd", $dest_id, $p_id, $cantidad, $cantidad);
                 $stmtInv->execute();
 
-                // 3.5 Precios (si no existen)
+                // 3.5 Precios (copiar si no existen)
                 $check = $this->db->prepare("
-        SELECT id 
-        FROM precios_producto 
-        WHERE producto_id = ? AND almacen_id = ?
-    ");
+                SELECT id FROM precios_producto WHERE producto_id = ? AND almacen_id = ?
+            ");
                 $check->bind_param("ii", $p_id, $dest_id);
                 $check->execute();
-
                 if ($check->get_result()->num_rows === 0) {
-
                     $copy = $this->db->prepare("
-            INSERT INTO precios_producto (
-                producto_id, almacen_id, 
-                precio_minorista, precio_mayorista, precio_distribuidor
-            )
-            SELECT 
-                producto_id, ?, 
-                precio_minorista, precio_mayorista, precio_distribuidor
-            FROM precios_producto 
-            WHERE producto_id = ? AND almacen_id = ?
-            LIMIT 1
-        ");
+                    INSERT INTO precios_producto (
+                        producto_id, almacen_id,
+                        precio_minorista, precio_mayorista, precio_distribuidor
+                    )
+                    SELECT producto_id, ?, precio_minorista, precio_mayorista, precio_distribuidor
+                    FROM precios_producto
+                    WHERE producto_id = ? AND almacen_id = ?
+                    LIMIT 1
+                ");
                     $copy->bind_param("iii", $dest_id, $p_id, $orig_id);
                     $copy->execute();
                 }
@@ -1016,32 +999,29 @@ JOIN almacenes a
                 // 3.6 Finalizar movimiento
                 if ($rol_id == 1) {
                     $stmtFin = $this->db->prepare("
-            UPDATE movimientos 
-            SET usuario_recibe_id = ?, usuario_autoriza_id = ?, fecha = CURRENT_TIMESTAMP
-            WHERE id = ?
-        ");
+                    UPDATE movimientos
+                    SET usuario_recibe_id = ?, usuario_autoriza_id = ?, fecha = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                ");
                     $stmtFin->bind_param("iii", $usuario_id, $usuario_id, $movimiento_id);
                 } else {
                     $stmtFin = $this->db->prepare("
-            UPDATE movimientos 
-            SET usuario_recibe_id = ?, fecha = CURRENT_TIMESTAMP
-            WHERE id = ?
-        ");
+                    UPDATE movimientos
+                    SET usuario_recibe_id = ?, fecha = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                ");
                     $stmtFin->bind_param("ii", $usuario_id, $movimiento_id);
                 }
                 $stmtFin->execute();
             }
 
-            // 🔹 4. Marcar el traspaso masivo como recibido
+            // 🔹 4. Marcar traspaso como recibido
             $stmtTMfin = $this->db->prepare("
-            UPDATE traspaso_masivo
-            SET estado = 'recibido'
-            WHERE id_traspaso_id = ?
+            UPDATE traspaso_masivo SET estado = 'recibido' WHERE id_traspaso_id = ?
         ");
             $stmtTMfin->bind_param("i", $id_traspaso_id);
             $stmtTMfin->execute();
 
-            // 🔹 COMMIT
             $this->db->commit();
 
             $total = count($movimiento_ids);
@@ -1052,11 +1032,8 @@ JOIN almacenes a
             ];
 
         } catch (Exception $e) {
-
             $this->db->rollback();
-
             error_log("ERROR recibirTraspasoMasivo: " . $e->getMessage());
-
             return [
                 'status' => false,
                 'message' => $e->getMessage()

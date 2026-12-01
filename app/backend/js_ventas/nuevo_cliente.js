@@ -1,7 +1,6 @@
 function abrirModalNuevoCliente() {
     new bootstrap.Modal(document.getElementById('modalNuevoCliente')).show();
-}
-function obtenerOGenerarRFC() {
+} function obtenerOGenerarRFC() {
     let rfc = $('#rfc').val() ? $('#rfc').val().trim() : '';
     let nombre = $('#nombre_comercial').val() ? $('#nombre_comercial').val().trim() : '';
 
@@ -19,15 +18,30 @@ function obtenerOGenerarRFC() {
 
     let letras = limpio.replace(/\s+/g, '');
 
-    let rfcGenerado = '';
-    if (letras.length >= 4) {
-        rfcGenerado = letras.substring(0, 4) + '010101XXX';
+    // 5 letras del nombre comercial (rellenando con 'X' si falta)
+    let prefijo = '';
+    if (letras.length >= 5) {
+        prefijo = letras.substring(0, 5);
     } else if (letras.length > 0) {
-        rfcGenerado = letras.padEnd(4, 'X') + '010101XXX';
+        prefijo = letras.padEnd(5, 'X');
     } else {
-        // RFC genérico si no hay ni RFC ni nombre válido
-        rfcGenerado = 'XAXX010101000';
+        prefijo = 'XAXXX';
     }
+
+    // Fecha en formato AÑO + DÍA + MES (YYDDMM) -> 6 caracteres
+    const ahora = new Date();
+    const yy = String(ahora.getFullYear()).slice(-2);
+    const dd = String(ahora.getDate()).padStart(2, '0');
+    const mm = String(ahora.getMonth() + 1).padStart(2, '0');
+    const fechaADM = yy + dd + mm;
+
+    // 1 letra extra al final -> 1 carácter
+    const alfabeto = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const letraExtra = alfabeto.charAt(Math.floor(Math.random() * alfabeto.length));
+
+    // Total: 5 (letras) + 6 (YYDDMM) + 1 (letra) = 12 caracteres
+    let rfcGenerado = prefijo + fechaADM + letraExtra;
+
     $('#rfc').val(rfcGenerado);
     return rfcGenerado;
 }

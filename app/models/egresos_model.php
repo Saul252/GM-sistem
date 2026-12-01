@@ -485,6 +485,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmada')";
     }
     public function obtenerDetalleCompleto($tipo, $id)
     {
+        $id = intval($id);
         $response = ['tipo_documento' => $tipo];
 
         if ($tipo === 'compra') {
@@ -498,55 +499,72 @@ VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmada')";
                 WHERE c.id = ?";
 
             $stmt = $this->db->prepare($sql);
+            if (!$stmt) {
+                throw new Exception("Error en SQL Compras: " . $this->db->error);
+            }
             $stmt->bind_param("i", $id);
             $stmt->execute();
-            $response['cabecera'] = $stmt->get_result()->fetch_assoc();
+            $res = $stmt->get_result();
+            $response['cabecera'] = $res->fetch_assoc();
+            $res->free();
+            $stmt->close();
 
             // DETALLE COMPRAS
             $sqlDet = "SELECT 
-                        dc.*, 
-                        p.sku, 
-                        p.nombre as producto_nombre, 
-                        p.unidad_medida, 
-                        p.unidad_reporte, 
-                        p.factor_conversion as factor_prod,
-                        p.id as producto_id,
-
-                        (SELECT GROUP_CONCAT(
-                            CONCAT(a.nombre, ' [', m.cantidad, ']') 
+                    dc.*, 
+                    p.sku, 
+                    p.nombre as producto_nombre, 
+                    p.unidad_medida, 
+                    p.unidad_reporte, 
+                    p.factor_conversion as factor_prod,
+                    p.id as producto_id,
+                    (
+                        SELECT GROUP_CONCAT(
+                            CONCAT(
+                                a.nombre,
+                                ' [ID:', li.id,
+                                ' | ', li.codigo_lote,
+                                ': ', li.cantidad_inicial,
+                                ' (Factor:', p.factor_conversion, ')]'
+                            )
                             SEPARATOR '||'
                         )
-                         FROM movimientos m 
-                         JOIN almacenes a ON m.almacen_destino_id = a.id
-                         WHERE m.referencia_id = dc.compra_id 
-                           AND m.producto_id = dc.producto_id 
-                           AND m.tipo = 'entrada'
-                        ) as desglose_movimientos,
-
-                        (SELECT IFNULL(SUM(m.cantidad), 0) 
-                         FROM movimientos m 
-                         WHERE m.referencia_id = dc.compra_id 
-                           AND m.producto_id = dc.producto_id 
-                           AND m.tipo = 'entrada'
-                        ) as cantidad_recibida
-
+                        FROM lotes_ingresos_detalle lid
+                        INNER JOIN lotes_stock li ON li.id = lid.lote_id
+                        INNER JOIN almacenes a ON a.id = li.almacen_id
+                        INNER JOIN productos p ON p.id = li.producto_id
+                        WHERE lid.detalle_compra_id = dc.id
+                    ) AS desglose_movimientos,
+                    (
+                        SELECT IFNULL(SUM(m.cantidad), 0) 
+                        FROM movimientos m 
+                        WHERE m.referencia_id = dc.compra_id 
+                          AND m.producto_id = dc.producto_id 
+                          AND m.tipo = 'entrada'
+                    ) as cantidad_recibida
                    FROM detalle_compra dc
                    JOIN productos p ON dc.producto_id = p.id
                    WHERE dc.compra_id = ?";
 
             $stmtDet = $this->db->prepare($sqlDet);
+            if (!$stmtDet) {
+                throw new Exception("Error en SQL Detalle Compra: " . $this->db->error);
+            }
             $stmtDet->bind_param("i", $id);
             $stmtDet->execute();
+            $resDet = $stmtDet->get_result();
+            $response['items'] = $resDet->fetch_all(MYSQLI_ASSOC);
+            $resDet->free();
+            $stmtDet->close();
 
-            $response['items'] = $stmtDet->get_result()->fetch_all(MYSQLI_ASSOC);
-
-            // AGREGAR DISTRIBUCIÓN POR PRODUCTO
+            // AGREGAR DISTRIBUCIÓN POR PRODUCTO (con el statement de detalle ya cerrado)
             foreach ($response['items'] as &$item) {
                 $item['distribucion'] = $this->obtenerDistribucionCompra(
                     $id,
-                    $item['producto_id']
+                    intval($item['producto_id'])
                 );
             }
+            unset($item);
 
         } else {
 
@@ -590,8 +608,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmada')";
             ) AS proveedor_direccion_formateada
 
         FROM gastos g 
-        JOIN almacenes a              ON g.almacen_id = a.id 
-        JOIN usuarios u               ON g.usuario_registra_id = u.id 
+        JOIN almacenes a               ON g.almacen_id = a.id 
+        JOIN usuarios u                ON g.usuario_registra_id = u.id 
         LEFT JOIN gastos_categorias gc ON g.categoria_id = gc.id 
         LEFT JOIN proveedores p        ON UPPER(TRIM(p.nombre_comercial)) = UPPER(TRIM(g.beneficiario))
         WHERE g.id = ?
@@ -603,42 +621,37 @@ VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmada')";
             }
             $stmt->bind_param("i", $id);
             $stmt->execute();
-            $response['cabecera'] = $stmt->get_result()->fetch_assoc();
-
-            if (!$stmt) {
-                throw new Exception("Error en SQL Gastos: " . $this->db->error);
-            }
-
-            $stmt->bind_param("i", $id);
-            $stmt->execute();
-            $response['cabecera'] = $stmt->get_result()->fetch_assoc();
+            $res = $stmt->get_result();
+            $response['cabecera'] = $res->fetch_assoc();
+            $res->free();
+            $stmt->close();
 
             // DETALLE GASTOS — con datos del insumo si la descripción coincide con el nombre
             $sqlDet = "
-    SELECT 
-        dg.*,
-        (SELECT i.id          FROM insumos i 
-            WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
-            LIMIT 1) AS insumo_id,
-        (SELECT i.nombre      FROM insumos i 
-            WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
-            LIMIT 1) AS insumo_nombre,
-        (SELECT i.descripcion FROM insumos i 
-            WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
-            LIMIT 1) AS insumo_descripcion,
-        (SELECT i.u_ma        FROM insumos i 
-            WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
-            LIMIT 1) AS insumo_u_ma,
-        (SELECT i.u_mi        FROM insumos i 
-            WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
-            LIMIT 1) AS insumo_u_mi,
-        (SELECT i.factor      FROM insumos i 
-            WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
-            LIMIT 1) AS insumo_factor
-    FROM detalle_gasto dg
-    WHERE dg.gasto_id = ?
-    ORDER BY dg.id ASC
-";
+            SELECT 
+                dg.*,
+                (SELECT i.id          FROM insumos i 
+                    WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
+                    LIMIT 1) AS insumo_id,
+                (SELECT i.nombre      FROM insumos i 
+                    WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
+                    LIMIT 1) AS insumo_nombre,
+                (SELECT i.descripcion FROM insumos i 
+                    WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
+                    LIMIT 1) AS insumo_descripcion,
+                (SELECT i.u_ma        FROM insumos i 
+                    WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
+                    LIMIT 1) AS insumo_u_ma,
+                (SELECT i.u_mi        FROM insumos i 
+                    WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
+                    LIMIT 1) AS insumo_u_mi,
+                (SELECT i.factor      FROM insumos i 
+                    WHERE UPPER(TRIM(i.nombre)) = UPPER(TRIM(dg.descripcion)) 
+                    LIMIT 1) AS insumo_factor
+            FROM detalle_gasto dg
+            WHERE dg.gasto_id = ?
+            ORDER BY dg.id ASC
+        ";
 
             $stmtDet = $this->db->prepare($sqlDet);
             if (!$stmtDet) {
@@ -646,8 +659,10 @@ VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmada')";
             }
             $stmtDet->bind_param("i", $id);
             $stmtDet->execute();
-
-            $response['items'] = $stmtDet->get_result()->fetch_all(MYSQLI_ASSOC);
+            $resDet = $stmtDet->get_result();
+            $response['items'] = $resDet->fetch_all(MYSQLI_ASSOC);
+            $resDet->free();
+            $stmtDet->close();
         }
 
         return $response;

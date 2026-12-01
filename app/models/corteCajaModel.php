@@ -38,6 +38,9 @@ class CorteCajaModel
             }
         }
 
+        $inicioSql = $this->db->real_escape_string($inicio);
+        $finSql = $this->db->real_escape_string($fin);
+
         $filtroAlmacen = ($target > 0) ? " AND v.almacen_id = $target " : "";
         $filtroAlmacen2 = ($target > 0) ? " AND v.almacen_id = $target " : "";
 
@@ -51,34 +54,90 @@ class CorteCajaModel
             v.fecha AS fecha_movimiento,
             c.nombre_comercial AS cliente,
             u_vende.nombre AS vendedor,
-            -- Productos agrupados en JSON
             CONCAT('[', GROUP_CONCAT(
-                JSON_OBJECT(
+                DISTINCT JSON_OBJECT(
                     'producto', p.nombre,
                     'cantidad', CONCAT(
                         FLOOR(dv.cantidad / IF(p.factor_conversion > 0, p.factor_conversion, 1)),
                         ' ', IFNULL(p.unidad_reporte, 'Unid.'),
-                        IF(MOD(dv.cantidad, IF(p.factor_conversion > 0, p.factor_conversion, 1)) > 0,
-                           CONCAT(' + ', MOD(dv.cantidad, IF(p.factor_conversion > 0, p.factor_conversion, 1)), ' pzas'), '')
+                        IF(
+                            MOD(dv.cantidad, IF(p.factor_conversion > 0, p.factor_conversion, 1)) > 0,
+                            CONCAT(' + ', MOD(dv.cantidad, IF(p.factor_conversion > 0, p.factor_conversion, 1)), ' pzas'),
+                            ''
+                        )
                     )
-                ) SEPARATOR ','
+                ) ORDER BY dv.id SEPARATOR ','
             ), ']') AS productos,
-            (SELECT u2.nombre FROM historial_pagos hp2 
-             JOIN usuarios u2 ON hp2.usuario_id = u2.id 
-             WHERE hp2.venta_id = v.id ORDER BY hp2.id DESC LIMIT 1) AS quien_recibio,
-            (SELECT GROUP_CONCAT(DISTINCT hp.metodo_pago SEPARATOR ' + ') 
-             FROM historial_pagos hp WHERE hp.venta_id = v.id) AS metodo_pago,
-            (SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0) 
-             FROM historial_pagos hp WHERE hp.venta_id = v.id AND hp.metodo_pago = 'Efectivo') AS efectivo,
-            (SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0) 
-             FROM historial_pagos hp WHERE hp.venta_id = v.id AND hp.metodo_pago IN ('Tarjeta', 'Transferencia')) AS tarjeta_transferencia,
-            (SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0) 
-             FROM historial_pagos hp WHERE hp.venta_id = v.id) AS dinero_real,
-            (SELECT IFNULL(SUM(hp.saldo_favor), 0) 
-             FROM historial_pagos hp WHERE hp.venta_id = v.id) AS uso_saldo_favor,
+            (
+                SELECT u2.nombre
+                FROM historial_pagos hp2
+                JOIN usuarios u2 ON hp2.usuario_id = u2.id
+                WHERE hp2.venta_id = v.id
+                ORDER BY hp2.id DESC
+                LIMIT 1
+            ) AS quien_recibio,
+            (
+                SELECT GROUP_CONCAT(DISTINCT hp.metodo_pago ORDER BY hp.metodo_pago SEPARATOR ' + ')
+                FROM historial_pagos hp
+                WHERE hp.venta_id = v.id
+            ) AS metodo_pago,
+            CASE
+                WHEN LOWER(v.folio) LIKE '%vcr%' THEN IF(
+                    EXISTS (
+                        SELECT 1 FROM historial_pagos hp
+                        WHERE hp.venta_id = v.id AND hp.metodo_pago = 'Efectivo'
+                    ),
+                    v.total,
+                    0
+                )
+                ELSE (
+                    SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0)
+                    FROM historial_pagos hp
+                    WHERE hp.venta_id = v.id
+                      AND hp.metodo_pago = 'Efectivo'
+                )
+            END AS efectivo,
+            CASE
+                WHEN LOWER(v.folio) LIKE '%vcr%' THEN IF(
+                    EXISTS (
+                        SELECT 1 FROM historial_pagos hp
+                        WHERE hp.venta_id = v.id AND hp.metodo_pago IN ('Tarjeta', 'Transferencia')
+                    ),
+                    v.total,
+                    0
+                )
+                ELSE (
+                    SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0)
+                    FROM historial_pagos hp
+                    WHERE hp.venta_id = v.id
+                      AND hp.metodo_pago IN ('Tarjeta', 'Transferencia')
+                )
+            END AS tarjeta_transferencia,
+            CASE
+                WHEN LOWER(v.folio) LIKE '%vcr%' THEN v.total
+                ELSE (
+                    SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0)
+                    FROM historial_pagos hp
+                    WHERE hp.venta_id = v.id
+                )
+            END AS dinero_real,
+            CASE
+                WHEN LOWER(v.folio) LIKE '%vcr%' THEN 0
+                ELSE (
+                    SELECT IFNULL(SUM(hp.saldo_favor), 0)
+                    FROM historial_pagos hp
+                    WHERE hp.venta_id = v.id
+                )
+            END AS uso_saldo_favor,
             0 AS monto_abono,
-            GREATEST(0, v.total - (SELECT IFNULL(SUM(hp.monto), 0) 
-             FROM historial_pagos hp WHERE hp.venta_id = v.id)) AS deuda_viva,
+            CASE
+                WHEN LOWER(v.folio) LIKE '%vcr%' THEN 0
+                ELSE GREATEST(0, v.total - (
+                    SELECT IFNULL(SUM(hp.monto), 0)
+                    FROM historial_pagos hp
+                    WHERE hp.venta_id = v.id
+                ))
+            END AS deuda_viva,
             'VENTA DÍA' AS tipo
         FROM ventas v
         INNER JOIN detalle_venta dv ON v.id = dv.venta_id
@@ -86,10 +145,10 @@ class CorteCajaModel
         INNER JOIN usuarios u_vende ON v.usuario_id = u_vende.id
         INNER JOIN almacenes a ON v.almacen_id = a.id
         INNER JOIN clientes c ON v.id_cliente = c.id
-        WHERE DATE(v.fecha) BETWEEN '$inicio' AND '$fin'
+        WHERE DATE(v.fecha) BETWEEN '$inicioSql' AND '$finSql'
           AND v.estado_general = 'activa'
           $filtroAlmacen
-        GROUP BY v.id, v.folio, a.nombre, v.fecha, c.nombre_comercial, u_vende.nombre
+        GROUP BY v.id, v.folio, a.nombre, v.fecha, c.nombre_comercial, u_vende.nombre, v.total
 
         UNION ALL
 
@@ -101,27 +160,52 @@ class CorteCajaModel
             hp_pago.fecha AS fecha_movimiento,
             c.nombre_comercial AS cliente,
             u_vende.nombre AS vendedor,
-            -- Productos agrupados en JSON
             CONCAT('[', GROUP_CONCAT(
-                JSON_OBJECT(
+                DISTINCT JSON_OBJECT(
                     'producto', p.nombre,
                     'cantidad', CONCAT(
                         FLOOR(dv.cantidad / IF(p.factor_conversion > 0, p.factor_conversion, 1)),
                         ' ', IFNULL(p.unidad_reporte, 'Unid.'),
-                        IF(MOD(dv.cantidad, IF(p.factor_conversion > 0, p.factor_conversion, 1)) > 0,
-                           CONCAT(' + ', MOD(dv.cantidad, IF(p.factor_conversion > 0, p.factor_conversion, 1)), ' pzas'), '')
+                        IF(
+                            MOD(dv.cantidad, IF(p.factor_conversion > 0, p.factor_conversion, 1)) > 0,
+                            CONCAT(' + ', MOD(dv.cantidad, IF(p.factor_conversion > 0, p.factor_conversion, 1)), ' pzas'),
+                            ''
+                        )
                     )
-                ) SEPARATOR ','
+                ) ORDER BY dv.id SEPARATOR ','
             ), ']') AS productos,
             u_cajero.nombre AS quien_recibio,
             hp_pago.metodo_pago,
-            IF(hp_pago.metodo_pago = 'Efectivo', (hp_pago.monto - hp_pago.saldo_favor), 0) AS efectivo,
-            IF(hp_pago.metodo_pago IN ('Tarjeta', 'Transferencia'), (hp_pago.monto - hp_pago.saldo_favor), 0) AS tarjeta_transferencia,
-            (hp_pago.monto - hp_pago.saldo_favor) AS dinero_real,
-            hp_pago.saldo_favor AS uso_saldo_favor,
-            hp_pago.monto AS monto_abono,
-            GREATEST(0, v.total - (SELECT IFNULL(SUM(monto), 0) 
-             FROM historial_pagos WHERE venta_id = v.id)) AS deuda_viva,
+            CASE
+                WHEN LOWER(v.folio) LIKE '%vcr%' AND hp_pago.metodo_pago = 'Efectivo' THEN v.total
+                WHEN hp_pago.metodo_pago = 'Efectivo' THEN (hp_pago.monto - hp_pago.saldo_favor)
+                ELSE 0
+            END AS efectivo,
+            CASE
+                WHEN LOWER(v.folio) LIKE '%vcr%' AND hp_pago.metodo_pago IN ('Tarjeta', 'Transferencia') THEN v.total
+                WHEN hp_pago.metodo_pago IN ('Tarjeta', 'Transferencia') THEN (hp_pago.monto - hp_pago.saldo_favor)
+                ELSE 0
+            END AS tarjeta_transferencia,
+            CASE
+                WHEN LOWER(v.folio) LIKE '%vcr%' THEN v.total
+                ELSE (hp_pago.monto - hp_pago.saldo_favor)
+            END AS dinero_real,
+            CASE
+                WHEN LOWER(v.folio) LIKE '%vcr%' THEN 0
+                ELSE hp_pago.saldo_favor
+            END AS uso_saldo_favor,
+            CASE
+                WHEN LOWER(v.folio) LIKE '%vcr%' THEN v.total
+                ELSE hp_pago.monto
+            END AS monto_abono,
+            CASE
+                WHEN LOWER(v.folio) LIKE '%vcr%' THEN 0
+                ELSE GREATEST(0, v.total - (
+                    SELECT IFNULL(SUM(hp.monto), 0)
+                    FROM historial_pagos hp
+                    WHERE hp.venta_id = v.id
+                ))
+            END AS deuda_viva,
             'ABONO DEUDA' AS tipo
         FROM historial_pagos hp_pago
         INNER JOIN ventas v ON hp_pago.venta_id = v.id
@@ -132,19 +216,19 @@ class CorteCajaModel
         INNER JOIN clientes c ON v.id_cliente = c.id
         INNER JOIN usuarios u_cajero ON hp_pago.usuario_id = u_cajero.id
         INNER JOIN usuarios u_vende ON v.usuario_id = u_vende.id
-        WHERE DATE(hp_pago.fecha) BETWEEN '$inicio' AND '$fin'
-          AND DATE(v.fecha) < '$inicio'
+        WHERE DATE(hp_pago.fecha) BETWEEN '$inicioSql' AND '$finSql'
+          AND DATE(v.fecha) < '$inicioSql'
           $filtroAlmacen2
         GROUP BY v.id, v.folio, a.nombre, hp_pago.fecha, c.nombre_comercial, 
                  u_vende.nombre, u_cajero.nombre, hp_pago.metodo_pago,
                  hp_pago.monto, hp_pago.saldo_favor, v.total
 
-    ) AS reporte_final ORDER BY fecha_movimiento DESC";
+    ) AS reporte_final
+    ORDER BY fecha_movimiento DESC";
 
         $res = $this->db->query($sql);
         $data = [];
         while ($res && $row = $res->fetch_assoc()) {
-            // Decodificar el JSON de productos
             $row['productos'] = json_decode($row['productos'], true) ?? [];
             $data[] = $row;
         }
@@ -184,94 +268,191 @@ class CorteCajaModel
                 break;
         }
 
+        $inicioSql = $this->db->real_escape_string($inicio);
+        $finSql = $this->db->real_escape_string($fin);
+
         $filtroV = ($target > 0) ? " AND v.almacen_id  = $target" : "";
         $filtroHP = ($target > 0) ? " AND v2.almacen_id = $target" : "";
         $filtroG = ($target > 0) ? " AND almacen_id    = $target" : "";
 
         $sql = "SELECT 
-                base.*,
-                (base.venta_bruta_periodo - base.pagos_realizados_de_ventas_periodo) AS deuda_pendiente,
-                (base.ingreso_total_efectivo + base.ingreso_total_tarjeta + base.ingreso_total_transferencia) AS gran_total_ingresos
-            FROM (
-                SELECT
-                    -- 1. SUMA TOTAL DE VENTAS (Lo que se vendió, paguen o deban)
-                    (SELECT IFNULL(SUM(total), 0) FROM ventas v 
-                     WHERE v.fecha BETWEEN '$inicio' AND '$fin' 
-                       AND v.estado_general = 'activa' $filtroV) AS venta_bruta_periodo,
+            base.*,
+            GREATEST(0, base.venta_bruta_periodo - base.pagos_realizados_de_ventas_periodo) AS deuda_pendiente,
+            (base.ingreso_total_efectivo + base.ingreso_total_tarjeta + base.ingreso_total_transferencia) AS gran_total_ingresos
+        FROM (
+            SELECT
+                -- 1. SUMA TOTAL DE VENTAS (Lo que se vendió, paguen o deban)
+                (SELECT IFNULL(SUM(total), 0) FROM ventas v 
+                 WHERE v.fecha BETWEEN '$inicioSql' AND '$finSql' 
+                   AND v.estado_general = 'activa' $filtroV) AS venta_bruta_periodo,
 
-                    -- Subconsulta Crítica: ¿Cuánto se ha pagado (dinero + saldo favor) de las ventas de ESTE periodo?
-                    (SELECT IFNULL(SUM(hp.monto), 0) FROM historial_pagos hp 
-                     INNER JOIN ventas v2 ON hp.venta_id = v2.id 
-                     WHERE v2.fecha BETWEEN '$inicio' AND '$fin' 
-                       AND v2.estado_general = 'activa' $filtroHP) AS pagos_realizados_de_ventas_periodo,
+                -- Subconsulta Crítica: ¿Cuánto se ha pagado de las ventas de ESTE periodo?
+                (SELECT IFNULL(SUM(pagado_venta), 0)
+                 FROM (
+                     SELECT v2.id,
+                            CASE
+                                WHEN LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                                ELSE (SELECT IFNULL(SUM(hp.monto), 0) FROM historial_pagos hp WHERE hp.venta_id = v2.id)
+                            END AS pagado_venta
+                     FROM ventas v2
+                     WHERE v2.fecha BETWEEN '$inicioSql' AND '$finSql'
+                       AND v2.estado_general = 'activa' $filtroHP
+                 ) t_pagos_periodo) AS pagos_realizados_de_ventas_periodo,
 
-                    -- 2. INGRESO TOTAL (Ventas de hoy + Abonos de deudas anteriores)
-                    (SELECT IFNULL(SUM(monto - saldo_favor), 0) FROM historial_pagos hp INNER JOIN ventas v2 ON hp.venta_id = v2.id 
-                     WHERE hp.fecha BETWEEN '$inicio' AND '$fin' AND v2.estado_general = 'activa' AND hp.metodo_pago = 'Efectivo' $filtroHP) AS ingreso_total_efectivo,
+                -- 2. INGRESO TOTAL (Ventas del periodo + Abonos de deudas anteriores)
+                (SELECT IFNULL(SUM(
+                    CASE
+                        WHEN LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                        ELSE (hp.monto - hp.saldo_favor)
+                    END
+                ), 0)
+                 FROM historial_pagos hp
+                 INNER JOIN ventas v2 ON hp.venta_id = v2.id
+                 WHERE hp.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.estado_general = 'activa'
+                   AND hp.metodo_pago = 'Efectivo' $filtroHP) AS ingreso_total_efectivo,
 
-                    (SELECT IFNULL(SUM(monto - saldo_favor), 0) FROM historial_pagos hp INNER JOIN ventas v2 ON hp.venta_id = v2.id 
-                     WHERE hp.fecha BETWEEN '$inicio' AND '$fin' AND v2.estado_general = 'activa' AND hp.metodo_pago = 'Tarjeta' $filtroHP) AS ingreso_total_tarjeta,
+                (SELECT IFNULL(SUM(
+                    CASE
+                        WHEN LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                        ELSE (hp.monto - hp.saldo_favor)
+                    END
+                ), 0)
+                 FROM historial_pagos hp
+                 INNER JOIN ventas v2 ON hp.venta_id = v2.id
+                 WHERE hp.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.estado_general = 'activa'
+                   AND hp.metodo_pago = 'Tarjeta' $filtroHP) AS ingreso_total_tarjeta,
 
-                    (SELECT IFNULL(SUM(monto - saldo_favor), 0) FROM historial_pagos hp INNER JOIN ventas v2 ON hp.venta_id = v2.id 
-                     WHERE hp.fecha BETWEEN '$inicio' AND '$fin' AND v2.estado_general = 'activa' AND hp.metodo_pago = 'Transferencia' $filtroHP) AS ingreso_total_transferencia,
+                (SELECT IFNULL(SUM(
+                    CASE
+                        WHEN LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                        ELSE (hp.monto - hp.saldo_favor)
+                    END
+                ), 0)
+                 FROM historial_pagos hp
+                 INNER JOIN ventas v2 ON hp.venta_id = v2.id
+                 WHERE hp.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.estado_general = 'activa'
+                   AND hp.metodo_pago = 'Transferencia' $filtroHP) AS ingreso_total_transferencia,
 
-                    -- 3. SOLO VENTAS DEL DÍA (Dinero que entró de ventas creadas hoy)
-                    (SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0) FROM historial_pagos hp INNER JOIN ventas v2 ON hp.venta_id = v2.id 
-                     WHERE hp.fecha BETWEEN '$inicio' AND '$fin' AND v2.fecha BETWEEN '$inicio' AND '$fin' 
-                       AND v2.estado_general = 'activa' AND hp.metodo_pago = 'Efectivo' $filtroHP) AS solo_venta_efectivo,
+                -- 3. SOLO VENTAS DEL DÍA / PERIODO
+                (SELECT IFNULL(SUM(
+                    CASE
+                        WHEN LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                        ELSE (hp.monto - hp.saldo_favor)
+                    END
+                ), 0)
+                 FROM historial_pagos hp
+                 INNER JOIN ventas v2 ON hp.venta_id = v2.id
+                 WHERE hp.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.estado_general = 'activa'
+                   AND hp.metodo_pago = 'Efectivo' $filtroHP) AS solo_venta_efectivo,
 
-                    (SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0) FROM historial_pagos hp INNER JOIN ventas v2 ON hp.venta_id = v2.id 
-                     WHERE hp.fecha BETWEEN '$inicio' AND '$fin' AND v2.fecha BETWEEN '$inicio' AND '$fin' 
-                       AND v2.estado_general = 'activa' AND hp.metodo_pago = 'Tarjeta' $filtroHP) AS solo_venta_tarjeta,
+                (SELECT IFNULL(SUM(
+                    CASE
+                        WHEN LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                        ELSE (hp.monto - hp.saldo_favor)
+                    END
+                ), 0)
+                 FROM historial_pagos hp
+                 INNER JOIN ventas v2 ON hp.venta_id = v2.id
+                 WHERE hp.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.estado_general = 'activa'
+                   AND hp.metodo_pago = 'Tarjeta' $filtroHP) AS solo_venta_tarjeta,
 
-                    (SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0) FROM historial_pagos hp INNER JOIN ventas v2 ON hp.venta_id = v2.id 
-                     WHERE hp.fecha BETWEEN '$inicio' AND '$fin' AND v2.fecha BETWEEN '$inicio' AND '$fin' 
-                       AND v2.estado_general = 'activa' AND hp.metodo_pago = 'Transferencia' $filtroHP) AS solo_venta_transferencia,
+                (SELECT IFNULL(SUM(
+                    CASE
+                        WHEN LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                        ELSE (hp.monto - hp.saldo_favor)
+                    END
+                ), 0)
+                 FROM historial_pagos hp
+                 INNER JOIN ventas v2 ON hp.venta_id = v2.id
+                 WHERE hp.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.estado_general = 'activa'
+                   AND hp.metodo_pago = 'Transferencia' $filtroHP) AS solo_venta_transferencia,
 
-                    -- 4. SOLO ABONOS (Dinero de ventas anteriores que pagaron hoy)
-                    (SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0) FROM historial_pagos hp INNER JOIN ventas v2 ON hp.venta_id = v2.id 
-                     WHERE hp.fecha BETWEEN '$inicio' AND '$fin' AND v2.fecha < '$inicio' 
-                       AND v2.estado_general = 'activa' AND hp.metodo_pago = 'Efectivo' $filtroHP) AS abono_efectivo,
+                -- 4. SOLO ABONOS (Ventas anteriores al periodo que pagaron en el periodo)
+                (SELECT IFNULL(SUM(
+                    CASE
+                        WHEN LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                        ELSE (hp.monto - hp.saldo_favor)
+                    END
+                ), 0)
+                 FROM historial_pagos hp
+                 INNER JOIN ventas v2 ON hp.venta_id = v2.id
+                 WHERE hp.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.fecha < '$inicioSql'
+                   AND v2.estado_general = 'activa'
+                   AND hp.metodo_pago = 'Efectivo' $filtroHP) AS abono_efectivo,
 
-                    (SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0) FROM historial_pagos hp INNER JOIN ventas v2 ON hp.venta_id = v2.id 
-                     WHERE hp.fecha BETWEEN '$inicio' AND '$fin' AND v2.fecha < '$inicio' 
-                       AND v2.estado_general = 'activa' AND hp.metodo_pago = 'Tarjeta' $filtroHP) AS abono_tarjeta,
+                (SELECT IFNULL(SUM(
+                    CASE
+                        WHEN LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                        ELSE (hp.monto - hp.saldo_favor)
+                    END
+                ), 0)
+                 FROM historial_pagos hp
+                 INNER JOIN ventas v2 ON hp.venta_id = v2.id
+                 WHERE hp.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.fecha < '$inicioSql'
+                   AND v2.estado_general = 'activa'
+                   AND hp.metodo_pago = 'Tarjeta' $filtroHP) AS abono_tarjeta,
 
-                    (SELECT IFNULL(SUM(hp.monto - hp.saldo_favor), 0) FROM historial_pagos hp INNER JOIN ventas v2 ON hp.venta_id = v2.id 
-                     WHERE hp.fecha BETWEEN '$inicio' AND '$fin' AND v2.fecha < '$inicio' 
-                       AND v2.estado_general = 'activa' AND hp.metodo_pago = 'Transferencia' $filtroHP) AS abono_transferencia,
+                (SELECT IFNULL(SUM(
+                    CASE
+                        WHEN LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                        ELSE (hp.monto - hp.saldo_favor)
+                    END
+                ), 0)
+                 FROM historial_pagos hp
+                 INNER JOIN ventas v2 ON hp.venta_id = v2.id
+                 WHERE hp.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.fecha < '$inicioSql'
+                   AND v2.estado_general = 'activa'
+                   AND hp.metodo_pago = 'Transferencia' $filtroHP) AS abono_transferencia,
 
-                    -- 5. SALDO A FAVOR (Aparte)
-                    (SELECT IFNULL(SUM(saldo_favor), 0) FROM historial_pagos hp INNER JOIN ventas v2 ON hp.venta_id = v2.id 
-                     WHERE hp.fecha BETWEEN '$inicio' AND '$fin' AND v2.estado_general = 'activa' $filtroHP) AS saldo_favor_usado,
+                -- 5. SALDO A FAVOR (Aparte, solo ventas no vcr)
+                (SELECT IFNULL(SUM(hp.saldo_favor), 0)
+                 FROM historial_pagos hp
+                 INNER JOIN ventas v2 ON hp.venta_id = v2.id
+                 WHERE hp.fecha BETWEEN '$inicioSql' AND '$finSql'
+                   AND v2.estado_general = 'activa'
+                   AND LOWER(v2.folio) NOT LIKE '%vcr%' $filtroHP) AS saldo_favor_usado,
 
-                    -- Extras
-                    (SELECT IFNULL(SUM(total), 0) FROM gastos 
-                     WHERE fecha_registro BETWEEN '$inicio' AND '$fin' AND estado = 'pagado' $filtroG) AS gastos_totales,
+                -- Extras
+                (SELECT IFNULL(SUM(total), 0) FROM gastos 
+                 WHERE fecha_registro BETWEEN '$inicioSql' AND '$finSql'
+                   AND estado = 'pagado' $filtroG) AS gastos_totales,
 
-                    (SELECT IFNULL(SUM(total), 0) FROM compras 
-                     WHERE fecha_registro BETWEEN '$inicio' AND '$fin' AND estado = 'confirmada' $filtroG) AS compras_totales
-            ) AS base";
+                (SELECT IFNULL(SUM(total), 0) FROM compras 
+                 WHERE fecha_registro BETWEEN '$inicioSql' AND '$finSql'
+                   AND estado = 'confirmada' $filtroG) AS compras_totales
+        ) AS base";
 
         $res = $this->db->query($sql);
-        $row = $res->fetch_assoc();
+        $row = $res ? $res->fetch_assoc() : [];
 
         return [
-            'venta_bruta' => (float) $row['venta_bruta_periodo'],
-            'ingreso_total_efectivo' => (float) $row['ingreso_total_efectivo'],
-            'ingreso_total_tarjeta' => (float) $row['ingreso_total_tarjeta'],
-            'ingreso_total_transfer' => (float) $row['ingreso_total_transferencia'],
-            'gran_total_ingresos' => (float) $row['gran_total_ingresos'],
-            'solo_venta_efectivo' => (float) $row['solo_venta_efectivo'],
-            'solo_venta_tarjeta' => (float) $row['solo_venta_tarjeta'],
-            'solo_venta_transfer' => (float) $row['solo_venta_transferencia'],
-            'abono_efectivo' => (float) $row['abono_efectivo'],
-            'abono_tarjeta' => (float) $row['abono_tarjeta'],
-            'abono_transferencia' => (float) $row['abono_transferencia'],
-            'saldo_favor_usado' => (float) $row['saldo_favor_usado'],
-            'deuda_pendiente' => (float) $row['deuda_pendiente'], // Ya regresa con el valor correcto
-            'gastos_totales' => (float) $row['gastos_totales'],
-            'compras_totales' => (float) $row['compras_totales'],
+            'venta_bruta' => (float) ($row['venta_bruta_periodo'] ?? 0),
+            'ingreso_total_efectivo' => (float) ($row['ingreso_total_efectivo'] ?? 0),
+            'ingreso_total_tarjeta' => (float) ($row['ingreso_total_tarjeta'] ?? 0),
+            'ingreso_total_transfer' => (float) ($row['ingreso_total_transferencia'] ?? 0),
+            'gran_total_ingresos' => (float) ($row['gran_total_ingresos'] ?? 0),
+            'solo_venta_efectivo' => (float) ($row['solo_venta_efectivo'] ?? 0),
+            'solo_venta_tarjeta' => (float) ($row['solo_venta_tarjeta'] ?? 0),
+            'solo_venta_transfer' => (float) ($row['solo_venta_transferencia'] ?? 0),
+            'abono_efectivo' => (float) ($row['abono_efectivo'] ?? 0),
+            'abono_tarjeta' => (float) ($row['abono_tarjeta'] ?? 0),
+            'abono_transferencia' => (float) ($row['abono_transferencia'] ?? 0),
+            'saldo_favor_usado' => (float) ($row['saldo_favor_usado'] ?? 0),
+            'deuda_pendiente' => (float) ($row['deuda_pendiente'] ?? 0),
+            'gastos_totales' => (float) ($row['gastos_totales'] ?? 0),
+            'compras_totales' => (float) ($row['compras_totales'] ?? 0),
             'diadehoy' => $hoy,
         ];
     }
@@ -301,15 +482,17 @@ class CorteCajaModel
                     break;
             }
         } else {
-            $inicioFiltro = $filtros['f_inicio'] . " 00:00:00";
-            $fin = $filtros['f_fin'] . " 23:59:59";
+            $fIni = date('Y-m-d', strtotime($filtros['f_inicio'] ?? date('Y-m-d')));
+            $fFin = date('Y-m-d', strtotime($filtros['f_fin'] ?? date('Y-m-d')));
+            $inicioFiltro = $fIni . " 00:00:00";
+            $fin = $fFin . " 23:59:59";
         }
 
         // --- 2. DETERMINAR INICIO REAL (DESDE ÚLTIMO CORTE) ---
-        $sqlUltimo = "SELECT CONCAT(fecha_corte, ' ', hora_cierre) as ultimo_cierre 
-                  FROM corte_de_caja 
-                  WHERE almacen_id = $target 
-                  ORDER BY id DESC LIMIT 1";
+        $sqlUltimo = "SELECT CONCAT(fecha_corte, ' ', hora_cierre) AS ultimo_cierre 
+              FROM corte_de_caja 
+              WHERE almacen_id = $target 
+              ORDER BY id DESC LIMIT 1";
         $resUltimo = $this->db->query($sqlUltimo);
         $inicioReal = $inicioFiltro;
 
@@ -321,64 +504,75 @@ class CorteCajaModel
             }
         }
 
+        $inicioSql = $this->db->real_escape_string($inicioReal);
+        $finSql = $this->db->real_escape_string($fin);
+
         // --- 3. CONDICIONES ESTRICTAS ---
         $filtroAlmacenV = ($target > 0) ? " AND v.almacen_id = $target" : "";
         $filtroAlmacenV2 = ($target > 0) ? " AND v2.almacen_id = $target" : "";
 
-        // El estado 'activa' va en el ON del JOIN para excluir ventas canceladas desde el inicio
         $condicionPagosBase = "INNER JOIN ventas v2 
-                               ON hp.venta_id = v2.id 
-                              AND v2.estado_general = 'activa'
-                              $filtroAlmacenV2
-                           WHERE hp.fecha > '$inicioReal' 
-                             AND hp.fecha <= '$fin'";
+                           ON hp.venta_id = v2.id 
+                          AND v2.estado_general = 'activa'
+                          $filtroAlmacenV2
+                       WHERE hp.fecha > '$inicioSql' 
+                         AND hp.fecha <= '$finSql'";
 
         // --- 4. CONSULTA MAESTRA ---
         $sql = "SELECT 
-                -- Venta Bruta (Solo activas)
-                (SELECT IFNULL(SUM(v.total), 0) 
-                 FROM ventas v 
-                 WHERE v.fecha > '$inicioReal' 
-                   AND v.fecha <= '$fin' 
-                   AND v.estado_general = 'activa' 
-                   $filtroAlmacenV) AS venta_bruta_total,
+            -- Venta Bruta (Solo activas)
+            (SELECT IFNULL(SUM(v.total), 0) 
+             FROM ventas v 
+             WHERE v.fecha > '$inicioSql' 
+               AND v.fecha <= '$finSql' 
+               AND v.estado_general = 'activa' 
+               $filtroAlmacenV) AS venta_bruta_total,
 
-                -- Favor Usado (Solo de ventas activas)
-                (SELECT IFNULL(SUM(hp.saldo_favor), 0) 
-                 FROM historial_pagos hp $condicionPagosBase) AS favor_usado,
-                
-                -- Ingresos Líquidos por método (Solo de ventas activas)
-                (SELECT IFNULL(SUM(CASE WHEN UPPER(hp.metodo_pago) = 'EFECTIVO' 
-                               THEN (hp.monto - hp.saldo_favor) ELSE 0 END), 0) 
-                 FROM historial_pagos hp $condicionPagosBase) AS efec_puro,
+            -- Favor Usado (Solo ventas activas que no sean vcr)
+            (SELECT IFNULL(SUM(CASE WHEN LOWER(v2.folio) NOT LIKE '%vcr%' THEN hp.saldo_favor ELSE 0 END), 0) 
+             FROM historial_pagos hp $condicionPagosBase) AS favor_usado,
+            
+            -- Ingresos Líquidos por método (Si es vcr toma v2.total; si no, hp.monto - hp.saldo_favor)
+            (SELECT IFNULL(SUM(CASE 
+                           WHEN UPPER(hp.metodo_pago) = 'EFECTIVO' AND LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                           WHEN UPPER(hp.metodo_pago) = 'EFECTIVO' THEN (hp.monto - hp.saldo_favor)
+                           ELSE 0 
+                       END), 0) 
+             FROM historial_pagos hp $condicionPagosBase) AS efec_puro,
 
-                (SELECT IFNULL(SUM(CASE WHEN UPPER(hp.metodo_pago) = 'TRANSFERENCIA' 
-                               THEN (hp.monto - hp.saldo_favor) ELSE 0 END), 0) 
-                 FROM historial_pagos hp $condicionPagosBase) AS trans_puro,
+            (SELECT IFNULL(SUM(CASE 
+                           WHEN UPPER(hp.metodo_pago) = 'TRANSFERENCIA' AND LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                           WHEN UPPER(hp.metodo_pago) = 'TRANSFERENCIA' THEN (hp.monto - hp.saldo_favor)
+                           ELSE 0 
+                       END), 0) 
+             FROM historial_pagos hp $condicionPagosBase) AS trans_puro,
 
-                (SELECT IFNULL(SUM(CASE WHEN UPPER(hp.metodo_pago) = 'TARJETA' 
-                               THEN (hp.monto - hp.saldo_favor) ELSE 0 END), 0) 
-                 FROM historial_pagos hp $condicionPagosBase) AS tarj_puro,
-                
-                -- Egresos
-                (SELECT IFNULL(SUM(total), 0) FROM gastos 
-                 WHERE estado = 'pagado' AND almacen_id = $target 
-                   AND fecha_registro > '$inicioReal' AND fecha_registro <= '$fin' 
-                   AND metodo_pago = 'Efectivo') AS g_efec,
+            (SELECT IFNULL(SUM(CASE 
+                           WHEN UPPER(hp.metodo_pago) = 'TARJETA' AND LOWER(v2.folio) LIKE '%vcr%' THEN v2.total
+                           WHEN UPPER(hp.metodo_pago) = 'TARJETA' THEN (hp.monto - hp.saldo_favor)
+                           ELSE 0 
+                       END), 0) 
+             FROM historial_pagos hp $condicionPagosBase) AS tarj_puro,
+            
+            -- Egresos
+            (SELECT IFNULL(SUM(total), 0) FROM gastos 
+             WHERE estado = 'pagado' AND almacen_id = $target 
+               AND fecha_registro > '$inicioSql' AND fecha_registro <= '$finSql' 
+               AND metodo_pago = 'Efectivo') AS g_efec,
 
-                (SELECT IFNULL(SUM(total), 0) FROM gastos 
-                 WHERE estado = 'pagado' AND almacen_id = $target 
-                   AND fecha_registro > '$inicioReal' AND fecha_registro <= '$fin' 
-                   AND metodo_pago = 'Transferencia') AS g_trans,
+            (SELECT IFNULL(SUM(total), 0) FROM gastos 
+             WHERE estado = 'pagado' AND almacen_id = $target 
+               AND fecha_registro > '$inicioSql' AND fecha_registro <= '$finSql' 
+               AND metodo_pago = 'Transferencia') AS g_trans,
 
-                (SELECT IFNULL(SUM(total), 0) FROM gastos 
-                 WHERE estado = 'pagado' AND almacen_id = $target 
-                   AND fecha_registro > '$inicioReal' AND fecha_registro <= '$fin' 
-                   AND metodo_pago = 'Tarjeta') AS g_tarj,
+            (SELECT IFNULL(SUM(total), 0) FROM gastos 
+             WHERE estado = 'pagado' AND almacen_id = $target 
+               AND fecha_registro > '$inicioSql' AND fecha_registro <= '$finSql' 
+               AND metodo_pago = 'Tarjeta') AS g_tarj,
 
-                (SELECT IFNULL(SUM(total), 0) FROM compras 
-                 WHERE estado = 'confirmada' AND almacen_id = $target 
-                   AND fecha_registro > '$inicioReal' AND fecha_registro <= '$fin') AS compras_total";
+            (SELECT IFNULL(SUM(total), 0) FROM compras 
+             WHERE estado = 'confirmada' AND almacen_id = $target 
+               AND fecha_registro > '$inicioSql' AND fecha_registro <= '$finSql') AS compras_total";
 
         $res = $this->db->query($sql);
 
@@ -541,70 +735,74 @@ class CorteCajaModel
         $usuario_id = intval($datos['usuario_id']);
 
         // ===============================
-        // 🔥 INGRESOS YA PROCESADOS (NO RECALCULAR)
+        // INGRESOS YA PROCESADOS (NO RECALCULAR)
         // ===============================
-        $venta_bruta = floatval($datos['venta_bruta']);
+        $venta_bruta = floatval($datos['venta_bruta'] ?? 0);
 
-        $efectivo_real = floatval($datos['total_efectivo']);
-        $transferencia = floatval($datos['total_transferencia']);
-        $tarjeta = floatval($datos['total_tarjeta']);
-
-        // ===============================
-        // 🔥 ABONOS
-        // ===============================
-        $abono_efectivo = floatval($datos['abono_efectivo']);
-        $abono_tarjeta = floatval($datos['abono_tarjeta']);
-        $abono_transferencia = floatval($datos['abono_transferencia']);
-        $abonos_totales = floatval($datos['abonos_totales']);
+        $efectivo_real = floatval($datos['total_efectivo'] ?? 0);
+        $transferencia = floatval($datos['total_transferencia'] ?? 0);
+        $tarjeta = floatval($datos['total_tarjeta'] ?? 0);
 
         // ===============================
-        // 🔥 OTROS MOVIMIENTOS
+        // ABONOS
         // ===============================
-        $deuda_pendiente = floatval($datos['deuda_pendiente']);
+        $abono_efectivo = floatval($datos['abono_efectivo'] ?? 0);
+        $abono_tarjeta = floatval($datos['abono_tarjeta'] ?? 0);
+        $abono_transferencia = floatval($datos['abono_transferencia'] ?? 0);
+        $abonos_totales = floatval($datos['abonos_totales'] ?? 0);
+
+        // ===============================
+        // OTROS MOVIMIENTOS
+        // ===============================
+        $deuda_pendiente = floatval($datos['deuda_pendiente'] ?? 0);
         $saldo_favor_usado = floatval($datos['saldo_favor'] ?? 0);
-        $cobrado_total = floatval($datos['cobrado_total']);
+        $cobrado_total = floatval($datos['cobrado_total'] ?? 0);
 
         // ===============================
-        // 🔥 EGRESOS
+        // EGRESOS
         // ===============================
-        $gastos_totales = floatval($datos['gastos_totales']);
-        $compras_totales = floatval($datos['compras_totales']);
-        $gran_total_ingresos = floatval($datos['gran_total_ingresos']);
+        $gastos_totales = floatval($datos['gastos_totales'] ?? 0);
+        $compras_totales = floatval($datos['compras_totales'] ?? 0);
+        $gran_total_ingresos = floatval($datos['gran_total_ingresos'] ?? 0);
 
         $observaciones = $datos['observaciones'] ?? '';
         $created_at = date('Y-m-d H:i:s');
 
-        // Usamos ON DUPLICATE KEY UPDATE para actualizar si la dupla fecha/almacen ya existe
         $sql = "INSERT INTO `corte_de_caja` (
-                `fecha_corte`, `hora_cierre`, `almacen_id`, `venta_bruta`, `efectivo_real`, 
-                `transferencia`, `tarjeta`, `abono_efectivo`, `abono_tarjeta`, 
-                `abono_transferencia`, `abonos_totales`, `saldo_favor_usado`, 
-                `cobrado_total`, `gastos_totales`, `compras_totales`, 
-                `gran_total_ingresos`, `deuda_pendiente`, `usuario_id`, 
-                `observaciones`, `created_at`
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE 
-                `hora_cierre` = VALUES(`hora_cierre`),
-                `venta_bruta` = VALUES(`venta_bruta`),
-                `efectivo_real` = VALUES(`efectivo_real`),
-                `transferencia` = VALUES(`transferencia`),
-                `tarjeta` = VALUES(`tarjeta`),
-                `abono_efectivo` = VALUES(`abono_efectivo`),
-                `abono_tarjeta` = VALUES(`abono_tarjeta`),
-                `abono_transferencia` = VALUES(`abono_transferencia`),
-                `abonos_totales` = VALUES(`abonos_totales`),
-                `saldo_favor_usado` = VALUES(`saldo_favor_usado`),
-                `cobrado_total` = VALUES(`cobrado_total`),
-                `gastos_totales` = VALUES(`gastos_totales`),
-                `compras_totales` = VALUES(`compras_totales`),
-                `gran_total_ingresos` = VALUES(`gran_total_ingresos`),
-                `deuda_pendiente` = VALUES(`deuda_pendiente`),
-                `usuario_id` = VALUES(`usuario_id`),
-                `observaciones` = VALUES(`observaciones`),
-                `updated_at` = NOW()";
+            `fecha_corte`, `hora_cierre`, `almacen_id`, `venta_bruta`, `efectivo_real`, 
+            `transferencia`, `tarjeta`, `abono_efectivo`, `abono_tarjeta`, 
+            `abono_transferencia`, `abonos_totales`, `saldo_favor_usado`, 
+            `cobrado_total`, `gastos_totales`, `compras_totales`, 
+            `gran_total_ingresos`, `deuda_pendiente`, `usuario_id`, 
+            `observaciones`, `created_at`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE 
+            `hora_cierre` = VALUES(`hora_cierre`),
+            `venta_bruta` = VALUES(`venta_bruta`),
+            `efectivo_real` = VALUES(`efectivo_real`),
+            `transferencia` = VALUES(`transferencia`),
+            `tarjeta` = VALUES(`tarjeta`),
+            `abono_efectivo` = VALUES(`abono_efectivo`),
+            `abono_tarjeta` = VALUES(`abono_tarjeta`),
+            `abono_transferencia` = VALUES(`abono_transferencia`),
+            `abonos_totales` = VALUES(`abonos_totales`),
+            `saldo_favor_usado` = VALUES(`saldo_favor_usado`),
+            `cobrado_total` = VALUES(`cobrado_total`),
+            `gastos_totales` = VALUES(`gastos_totales`),
+            `compras_totales` = VALUES(`compras_totales`),
+            `gran_total_ingresos` = VALUES(`gran_total_ingresos`),
+            `deuda_pendiente` = VALUES(`deuda_pendiente`),
+            `usuario_id` = VALUES(`usuario_id`),
+            `observaciones` = VALUES(`observaciones`),
+            `updated_at` = NOW()";
 
         $stmt = $this->db->prepare($sql);
-        $tipos = "ssiddddddddddddddiss";
+        if (!$stmt) {
+            return ['status' => 'error', 'message' => $this->db->error];
+        }
+
+        // 20 parámetros: s, s, i, 15x d, i, s, s
+        $tipos = "ssidddddddddddddddis";
 
         $stmt->bind_param(
             $tipos,
@@ -631,44 +829,49 @@ class CorteCajaModel
         );
 
         if ($stmt->execute()) {
-            // insert_id devolverá el ID del registro creado o actualizado
             $final_id = ($stmt->insert_id > 0) ? $stmt->insert_id : "Actualizado";
+            $stmt->close();
             return ['status' => 'success', 'id' => $final_id];
-        } else {
-            return ['status' => 'error', 'message' => $this->db->error];
         }
+
+        $error = $stmt->error ?: $this->db->error;
+        $stmt->close();
+        return ['status' => 'error', 'message' => $error];
     }
     public function registrarAperturaDesdeCierre($almacen_id, $usuario_id, $desglose, $fecha_corte)
     {
         /**
-         * $desglose es un array esperado: 
+         * $desglose esperado:
          * ['efectivo' => 0.00, 'tarjeta' => 0.00, 'transferencia' => 0.00]
          */
+        $almacen_id = intval($almacen_id);
+        $usuario_id = intval($usuario_id);
 
-        // Calculamos el monto total
-        $monto_total = array_sum($desglose);
+        $efectivo = floatval($desglose['efectivo'] ?? 0);
+        $tarjeta = floatval($desglose['tarjeta'] ?? 0);
+        $transferencia = floatval($desglose['transferencia'] ?? 0);
+        $monto_total = $efectivo + $tarjeta + $transferencia;
 
-        // Definimos la fecha contable (mañana al primer segundo)
-        $fecha_apertura = date('Y-m-d', strtotime($fecha_corte . ' +1 day')) . ' 00:00:01';
+        // Definimos la fecha contable (día siguiente al primer segundo)
+        $fechaBase = strtotime($fecha_corte ?: date('Y-m-d'));
+        $fecha_apertura = date('Y-m-d', strtotime('+1 day', $fechaBase)) . ' 00:00:01';
 
-        $concepto = "Saldo inicial automático (Corte: " . $fecha_corte . ")";
+        $concepto = "Saldo inicial automático (Corte: " . date('Y-m-d', $fechaBase) . ")";
 
-        // Agregamos las columnas de destino aunque vayan como NULL 
-        // para que coincida con la estructura actual de historial_capital
         $sql = "INSERT INTO historial_capital (
-                categoria_id, 
-                almacen_origen_id, 
-                almacen_destino_id, 
-                caja_fuerte_destino_id,
-                banco_destino_id,
-                monto, 
-                monto_efectivo,
-                monto_tarjeta,
-                monto_transferencia,
-                usuario_registro_id, 
-                concepto, 
-                fecha_movimiento
-            ) VALUES (1, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?)";
+            categoria_id, 
+            almacen_origen_id, 
+            almacen_destino_id, 
+            caja_fuerte_destino_id,
+            banco_destino_id,
+            monto, 
+            monto_efectivo,
+            monto_tarjeta,
+            monto_transferencia,
+            usuario_registro_id, 
+            concepto, 
+            fecha_movimiento
+        ) VALUES (1, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?)";
 
         try {
             $stmt = $this->db->prepare($sql);
@@ -676,14 +879,14 @@ class CorteCajaModel
             return $stmt->execute([
                 $almacen_id,
                 $monto_total,
-                $desglose['efectivo'] ?? 0,
-                $desglose['tarjeta'] ?? 0,
-                $desglose['transferencia'] ?? 0,
+                $efectivo,
+                $tarjeta,
+                $transferencia,
                 $usuario_id,
                 $concepto,
                 $fecha_apertura
             ]);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             error_log("Error en registrarAperturaDesdeCierre: " . $e->getMessage());
             return false;
         }

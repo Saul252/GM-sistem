@@ -59,6 +59,120 @@ if (isset($_GET['action']) && $_GET['action'] === 'listar') {
     }
     exit;
 }
+if (isset($_GET['action']) && $_GET['action'] === 'listarGanancia') {
+    if (ob_get_level())
+        ob_clean();
+    header('Content-Type: application/json');
+
+    try {
+        $filtros = [
+            'search' => $_GET['f_search'] ?? '',
+            'status' => $_GET['f_status'] ?? '',
+            'pago' => $_GET['f_pago'] ?? '',
+            'rango' => $_GET['f_rango'] ?? 'todos',
+            'inicio' => $_GET['f_inicio'] ?? '',
+            'fin' => $_GET['f_fin'] ?? '',
+            'almacen' => $_GET['f_almacen'] ?? 0,
+            'vendedor' => $_GET['f_vendedor'] ?? 0,
+            'factura' => $_GET['f_factura'] ?? 0
+
+        ];
+
+
+        $rol_id = $_SESSION['rol_id'] ?? 2;
+        $rol = $_SESSION['rol_id'] ?? 2;
+        $id_almacen_usuario = $_SESSION['almacen_id'] ?? 0;
+        if ($_SESSION['rol_id'] == 1 || $_SESSION['rol_id'] == 3) {
+            $id_almacen_usuario = 0;
+            $rol_id = 1;
+        }
+        $data = $ventasModel->obtenerVentasFiltradasConGanancia($filtros, $rol_id, $id_almacen_usuario);
+        echo json_encode($data);
+
+    } catch (Throwable $e) {
+        echo json_encode(['error' => true, 'message' => $e->getMessage()]);
+    }
+    exit;
+}
+if (isset($_GET['action']) && $_GET['action'] === 'listarGananciaDespacho') {
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+    header('Content-Type: application/json; charset=utf-8');
+
+    try {
+        $filtros = [
+            'search' => trim($_GET['f_search'] ?? ''),
+            'status' => trim($_GET['f_status'] ?? ''),
+            'pago' => trim($_GET['f_pago'] ?? ''),
+            'rango' => $_GET['f_rango'] ?? 'hoy',
+            'inicio' => $_GET['f_inicio'] ?? '',
+            'fin' => $_GET['f_fin'] ?? '',
+            'almacen' => intval($_GET['f_almacen'] ?? 0),
+            'vendedor' => intval($_GET['f_vendedor'] ?? 0),
+            'factura' => $_GET['f_factura'] ?? ''
+        ];
+
+        $rolSesion = intval($_SESSION['rol_id'] ?? 2);
+        $rol_id = $rolSesion;
+        $id_almacen_usuario = intval($_SESSION['almacen_id'] ?? 0);
+
+        if ($rolSesion === 1 || $rolSesion === 3) {
+            $id_almacen_usuario = 0;
+            $rol_id = 1;
+        }
+
+        // Usa obtenerDespachosFiltrados si existe; si no, recurre a obtenerVentasFiltradasConGanancia
+        if (method_exists($ventasModel, 'obtenerDespachosFiltrados')) {
+            $filas = $ventasModel->obtenerDespachosFiltrados($filtros, $rol_id, $id_almacen_usuario);
+        } else {
+            $filas = $ventasModel->obtenerVentasFiltradasConGanancia($filtros, $rol_id, $id_almacen_usuario);
+        }
+
+        // Totales acumulados del periodo filtrado (útil si el frontend lee resumen o filas)
+        $totales = [
+            'total_despachos' => count($filas),
+            'total_costo_mercancia' => 0.0,
+            'total_venta_pactada' => 0.0,
+            'total_ganancia_entrega' => 0.0
+        ];
+
+        foreach ($filas as &$fila) {
+            $costo = floatval($fila['costo_mercancia_vendida'] ?? 0);
+            $venta = floatval($fila['venta_pactada_total'] ?? 0);
+            $ganancia = isset($fila['ganancia_entrega'])
+                ? floatval($fila['ganancia_entrega'])
+                : round($venta - $costo, 2);
+
+            $fila['costo_mercancia_vendida'] = round($costo, 2);
+            $fila['venta_pactada_total'] = round($venta, 2);
+            $fila['ganancia_entrega'] = round($ganancia, 2);
+
+            $totales['total_costo_mercancia'] += $fila['costo_mercancia_vendida'];
+            $totales['total_venta_pactada'] += $fila['venta_pactada_total'];
+            $totales['total_ganancia_entrega'] += $fila['ganancia_entrega'];
+        }
+        unset($fila);
+
+        $totales['total_costo_mercancia'] = round($totales['total_costo_mercancia'], 2);
+        $totales['total_venta_pactada'] = round($totales['total_venta_pactada'], 2);
+        $totales['total_ganancia_entrega'] = round($totales['total_ganancia_entrega'], 2);
+
+        echo json_encode([
+            'ok' => true,
+            'data' => $filas,
+            'totales' => $totales
+        ]);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode([
+            'ok' => false,
+            'error' => true,
+            'message' => $e->getMessage()
+        ]);
+    }
+    exit;
+}
 // --- ACCIÓN: LISTADO AJAX (Con filtros) ---
 if (isset($_GET['action']) && $_GET['action'] === 'listarClientesDeuda') {
     if (ob_get_level())

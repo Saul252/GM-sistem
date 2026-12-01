@@ -23,6 +23,7 @@ $gruposModulos = [
             ['id' => 'clientesEstatus', 'url' => '/cfsistem/app/controllers/clientesEstatusController.php', 'icon' => 'bi-person-check', 'class' => 'text-success', 'label' => 'Historial de Clientes'],
             ['id' => 'ventasVendedor', 'url' => '/cfsistem/app/controllers/historialPedidosVendedorController.php', 'icon' => 'bi-person-badge-fill', 'class' => 'text-primary', 'label' => 'Ventas Vendedor'],
             ['id' => 'ventashistorial', 'url' => '/cfsistem/app/controllers/ventasHistorialController.php', 'icon' => 'bi-receipt', 'class' => 'text-secondary', 'label' => 'Historial Ventas'],
+            ['id' => 'despachoshistorial', 'url' => '/cfsistem/app/controllers/despachosHistorialController.php', 'icon' => 'bi-lightning-charge', 'class' => 'text-secondary', 'label' => 'Historial Despachos'],
             ['id' => 'comprobantes', 'url' => '/cfsistem/app/controllers/comprobantesPagoController.php', 'icon' => 'bi-file-earmark-check', 'class' => 'text-info', 'label' => 'Comprobantes'],
             ['id' => 'registrarPagos', 'url' => '/cfsistem/app/controllers/registrarPagosController.php', 'icon' => 'bi-credit-card-2-front-fill', 'class' => 'text-success', 'label' => 'Registrar Pagos'],
             ['id' => 'historialPagos', 'url' => '/cfsistem/app/controllers/historialPagosController.php', 'icon' => 'bi-coin', 'class' => 'text-success', 'label' => 'historial Pagos'],

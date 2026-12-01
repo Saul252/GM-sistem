@@ -530,6 +530,7 @@
             const origenId = document.getElementById('tm_origen_id').value;
             const destinoId = document.getElementById('tm_destino_id').value;
             const observ = document.getElementById('tm_observaciones').value || '';
+            const btnEnviar = document.getElementById('tm_btn_enviar');
 
             if (!origenId) return Swal.fire('Falta origen', 'Seleccione el almacén de origen.', 'warning');
             if (!destinoId) return Swal.fire('Falta destino', 'Seleccione el almacén de destino.', 'warning');
@@ -544,163 +545,112 @@
 
             // Preparar items
             const items = filas.map(tr => ({
-                id: tr.dataset.productoId,
+                producto_id: tr.dataset.productoId,
                 nombre: tr.dataset.productoNombre || tr.dataset.productoId,
-                cantidadBase: parseFloat(tr.querySelector('.tm-cantidad-base').value) || 0,
-                loteId: tr.querySelector('.tm-lote-select').value || '',
+                cantidad: parseFloat(tr.querySelector('.tm-cantidad-base').value) || 0,
+                lote_id: tr.querySelector('.tm-lote-select').value || '',
                 stockBase: parseFloat(tr.querySelector('.tm-stock-base').value) || 0
             }));
 
-            // Validar cantidades
-            const invalidos = items.filter(i => !(i.cantidadBase > 0));
+            // Validaciones previas en cliente
+            const invalidos = items.filter(i => !(i.cantidad > 0));
             if (invalidos.length) {
                 return Swal.fire('Error', 'Hay filas con cantidad inválida (0 o vacía).', 'error');
             }
 
-            // ---------- UI de progreso en vivo ----------
-            const estados = items.map(() => 'pendiente'); // pendiente | procesando | ok | error
-            const mensajes = items.map(() => '');
+            const excedidos = items.filter(i => i.cantidad > i.stockBase);
+            if (excedidos.length) {
+                return Swal.fire(
+                    'Stock insuficiente',
+                    'Estos productos exceden el stock disponible:<br><b>' +
+                    excedidos.map(i => i.nombre).join('<br>') + '</b>',
+                    'error'
+                );
+            }
 
-            let folioLote = null; // se llena en el primer request exitoso
+            // Solo lo que el backend necesita
+            const productos = items.map(i => ({
+                producto_id: i.producto_id,
+                cantidad: i.cantidad,
+                lote_id: i.lote_id
+            }));
 
-            const renderLista = () => items.map((it, i) => {
-                const e = estados[i];
-                const icon = e === 'pendiente'
-                    ? '<i class="bi bi-hourglass-split text-secondary"></i>'
-                    : e === 'procesando'
-                        ? '<span class="spinner-border spinner-border-sm text-primary"></span>'
-                        : e === 'ok'
-                            ? '<i class="bi bi-check-circle-fill text-success"></i>'
-                            : '<i class="bi bi-x-circle-fill text-danger"></i>';
-                const detalle = mensajes[i]
-                    ? `<br><small class="text-body-secondary" style="margin-left:24px">${mensajes[i]}</small>`
-                    : '';
-                return `<li class="mb-1">
-                            <span style="display:inline-block;width:22px">${icon}</span>
-                            <b>${it.nombre}</b>${detalle}
-                        </li>`;
-            }).join('');
+            const fd = new FormData();
+            fd.append('almacen_origen_id', origenId);
+            fd.append('almacen_destino_id', destinoId);
+            fd.append('observaciones', observ);
+            fd.append('productos', JSON.stringify(productos));
 
-            const cabeceraFolio = () => folioLote
-                ? `<div class="alert alert-light border py-1 px-2 small mb-2">
-                       <i class="bi bi-upc-scan me-1"></i>
-                       Folio: <b>${folioLote.codigo_traspaso}</b>
-                   </div>`
-                : '';
-
-            const actualizarSwal = (extra = '') => {
-                Swal.update({
-                    title: `Traspasando... ${extra}`,
-                    html: `<div class="text-start" style="max-height:320px;overflow-y:auto">
-                               ${cabeceraFolio()}
-                               <ul class="list-unstyled mb-0">${renderLista()}</ul>
-                           </div>`,
-                    showConfirmButton: false,
-                    showCancelButton: false,
-                    allowOutsideClick: false,
-                    allowEscapeKey: false
-                });
-            };
-
+            // Evitar doble clic mientras se procesa
+            btnEnviar.disabled = true;
             Swal.fire({
-                title: 'Traspasando...',
-                html: `<div class="text-start" style="max-height:320px;overflow-y:auto">
-                           ${cabeceraFolio()}
-                           <ul class="list-unstyled mb-0">${renderLista()}</ul>
-                       </div>`,
+                title: 'Procesando traspaso...',
+                text: `Enviando ${items.length} producto(s) en una sola transacción`,
                 allowOutsideClick: false,
                 allowEscapeKey: false,
                 showConfirmButton: false,
-                showCancelButton: false,
                 didOpen: () => Swal.showLoading()
             });
 
-            // ---------- Procesar uno por uno ----------
-            let exitosos = 0, fallidos = 0;
+            try {
+                const resp = await fetch('/cfsistem/app/backend/almacen/procesar_traspaso_masivo.php', {
+                    method: 'POST',
+                    body: fd
+                });
 
-            for (let i = 0; i < items.length; i++) {
-                const item = items[i];
-                estados[i] = 'procesando';
-                actualizarSwal(`(${i + 1} de ${items.length})`);
-
+                const texto = await resp.text();
+                let res;
                 try {
-                    const fd = new FormData();
-                    fd.append('almacen_origen_id', origenId);
-                    fd.append('almacen_destino_id', destinoId);
-                    fd.append('producto_id', item.id);
-                    fd.append('lote_id', item.loteId);
-                    fd.append('cantidad', item.cantidadBase);
-                    fd.append('observaciones', observ);
+                    res = JSON.parse(texto);
+                } catch (e) {
+                    console.error('❌ Respuesta no JSON:', texto);
+                    throw new Error('Respuesta inválida del servidor');
+                }
 
-                    // 🔑 Primer producto: 0/'' → backend calcula MAX+1 y arma el código.
-                    //    Siguientes: reenvía el folio recibido.
-                    fd.append('id_traspaso_id', folioLote ? folioLote.id_traspaso_id : 0);
-                    fd.append('codigo_traspaso', folioLote ? folioLote.codigo_traspaso : '');
-
-                    const resp = await fetch('/cfsistem/app/backend/almacen/procesar_traspaso_masivo.php', {
-                        method: 'POST',
-                        body: fd
+                if (res.status === 'success') {
+                    await Swal.fire({
+                        icon: 'success',
+                        title: '✅ Traspaso registrado',
+                        html: `<div class="text-start">
+                           <div class="alert alert-light border py-1 px-2 small mb-2">
+                               <i class="bi bi-upc-scan me-1"></i>
+                               Folio: <b>${res.codigo_traspaso}</b>
+                           </div>
+                           <p class="mb-0">${items.length} producto(s) enviados.
+                           Pendiente de recepción en destino.</p>
+                       </div>`,
+                        confirmButtonText: 'Cerrar'
                     });
 
-                    let res;
-                    try { res = await resp.json(); }
-                    catch { throw new Error('Respuesta inválida del servidor'); }
-
-                    if (res.status === 'success') {
-                        // Capturar el folio en el primer request exitoso
-                        if (!folioLote && res.id_traspaso_id && res.codigo_traspaso) {
-                            folioLote = {
-                                id_traspaso_id: res.id_traspaso_id,
-                                codigo_traspaso: res.codigo_traspaso
-                            };
-                        }
-                        estados[i] = 'ok';
-                        mensajes[i] = res.message || 'Traspaso creado';
-                        exitosos++;
-                    } else {
-                        estados[i] = 'error';
-                        mensajes[i] = res.message || 'Error desconocido';
-                        fallidos++;
-                    }
-                } catch (err) {
-                    estados[i] = 'error';
-                    mensajes[i] = 'Error de conexión: ' + err.message;
-                    fallidos++;
-                }
-
-                actualizarSwal(`(${i + 1} de ${items.length})`);
-            }
-
-            // ---------- Resumen final ----------
-            const todoOk = fallidos === 0;
-
-            Swal.fire({
-                icon: todoOk ? 'success' : 'warning',
-                title: todoOk
-                    ? `✅ ${exitosos} traspaso(s) creado(s)`
-                    : `${exitosos} creado(s), ${fallidos} fallido(s)`,
-                html: `<div class="text-start" style="max-height:340px;overflow-y:auto">
-                           ${cabeceraFolio()}
-                           <ul class="list-unstyled mb-0">${renderLista()}</ul>
-                       </div>`,
-                width: 600,
-                confirmButtonText: 'Cerrar',
-                allowOutsideClick: true
-            }).then(() => {
-                if (todoOk) {
-                    // Todo salió bien: limpiamos el carrito y cerramos el modal
                     tmLimpiarCarrito();
-                    const modalEl = document.getElementById('modalTraspasoMasivo');
-                    const inst = bootstrap.Modal.getInstance(modalEl);
+                    const inst = bootstrap.Modal.getInstance(document.getElementById('modalTraspasoMasivo'));
                     if (inst) inst.hide();
-                    // Si quieres recargar la página:
                     // location.reload();
+                } else {
+                    // El backend hizo rollback: NO se guardó nada
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'No se realizó el traspaso',
+                        html: `<div class="text-start">
+                           <p class="mb-2">${res.message || 'Error desconocido'}</p>
+                           <small class="text-body-secondary">
+                               No se guardó ningún producto. Corrige el problema y vuelve a intentarlo.
+                           </small>
+                       </div>`,
+                        confirmButtonText: 'Entendido'
+                    });
                 }
-                // Si hay fallos: dejamos las filas para reintentar manualmente
-            });
-        }
-
-        // /* ---------- Wiring ---------- */
+            } catch (err) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error de conexión',
+                    text: err.message,
+                    confirmButtonText: 'Entendido'
+                });
+            } finally {
+                btnEnviar.disabled = false;
+            }
+        }  // /* ---------- Wiring ---------- */
 
 
 
