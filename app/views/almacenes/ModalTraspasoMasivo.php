@@ -107,6 +107,9 @@
         // Mapa productoId -> { nombre, stock, factor, unidad, medida }
         const tmProductosMeta = {};
 
+        // Tolerancia por decimales al comparar cantidades
+        const TM_EPSILON = 0.0001;
+
         /* ---------- Select2 del buscador ---------- */
         function tmInitSelect2Producto() {
             if (typeof window.jQuery === 'undefined' || !window.jQuery.fn.select2) return;
@@ -134,7 +137,7 @@
                 .on('select2:select.tmMasivo', function (e) {
                     const id = e.params.data.id;
                     tmAgregarProductoAlCarrito(id);
-                    $(this).val(null).trigger('change.select2');
+                    window.jQuery(this).val(null).trigger('change.select2');
                 });
         }
 
@@ -174,6 +177,9 @@
 
             selectProd.innerHTML = '<option value="">Seleccione producto...</option>';
             tmProductosMetaClear();
+
+            // Al cambiar el origen, los productos y lotes del carrito ya no son válidos
+            tmLimpiarCarrito();
 
             if (!origenId) {
                 selectProd.disabled = true;
@@ -253,6 +259,7 @@
             <td>
                 <input type="number" class="form-control form-control-sm tm-cantidad" step="0.01" min="0.01" value="1">
                 <input type="hidden" class="tm-cantidad-base" value="1">
+                <div class="invalid-feedback tm-feedback small"></div>
             </td>
             <td>
                 <select class="form-select form-select-sm tm-unidad-select">
@@ -261,7 +268,7 @@
                 </select>
             </td>
             <td>
-                <select class="form-select form-select-sm tm-lote-select">
+                <select class="form-select form-select-sm tm-lote-select" disabled>
                     <option value="">Cargando lotes...</option>
                 </select>
             </td>
@@ -285,6 +292,7 @@
 
             tr.querySelector('.tm-cantidad').addEventListener('input', () => tmRecalcularFila(tr));
             tr.querySelector('.tm-unidad-select').addEventListener('change', () => tmRecalcularFila(tr));
+            tr.querySelector('.tm-lote-select').addEventListener('change', () => tmRecalcularFila(tr)); // 👈 faltaba
 
             // Cargar lotes de este producto en este almacén
             tmCargarLotesFila(productoId, document.getElementById('tm_origen_id').value, tr);
@@ -294,7 +302,7 @@
             tmActualizarContador();
         }
 
-        /* ---------- Cargar lotes en la fila ---------- */
+        /* ---------- Cargar lotes en la fila (lote obligatorio) ---------- */
         async function tmCargarLotesFila(productoId, almacenId, tr) {
             const select = tr.querySelector('.tm-lote-select');
             if (!select) return;
@@ -303,42 +311,61 @@
                 const resp = await fetch(`/cfsistem/app/controllers/entregasController.php?ajax=despachar&prodId=${productoId}&almacen=${almacenId}`);
                 const data = await resp.json();
 
-                select.innerHTML = '<option value="">Sin lote (automático)</option>';
+                const lotes = (data && Array.isArray(data.data)) ? data.data : [];
 
-                if (data && Array.isArray(data.data)) {
-                    data.data.forEach(lote => {
-                        const cant = lote.cantidad_actual / lote.factor_conversion;
+                if (!lotes.length) {
+                    select.innerHTML = '<option value="">Sin lotes disponibles</option>';
+                    select.disabled = true;
+                } else {
+                    select.innerHTML = '<option value="">Seleccione un lote...</option>';
+                    select.disabled = false;
+
+                    lotes.forEach(lote => {
+                        const cant = lote.cantidad_actual / lote.factor_conversion;   // solo para mostrar
                         const option = document.createElement('option');
                         option.value = lote.id;
+                        option.dataset.cantidadReal = Number(lote.cantidad_actual) || 0;     // lo que se compara
                         option.textContent = `${lote.codigo_lote} (${cant} ${lote.unidad_reporte})`;
                         select.appendChild(option);
                     });
                 }
             } catch (e) {
                 console.error('❌ Error cargando lotes:', e);
-                select.innerHTML = '<option value="">Sin lote (automático)</option>';
+                select.innerHTML = '<option value="">Error al cargar lotes</option>';
+                select.disabled = true;
             }
+
+            tmRecalcularFila(tr);
         }
 
-        /* ---------- Recalcular cantidad base de la fila ---------- */
+        /* ---------- Recalcular cantidad base y validar contra el lote ---------- */
         function tmRecalcularFila(tr) {
             const cantInput = tr.querySelector('.tm-cantidad');
             const unidadSel = tr.querySelector('.tm-unidad-select');
+            const loteSel = tr.querySelector('.tm-lote-select');
             const baseInput = tr.querySelector('.tm-cantidad-base');
-            const stockBase = parseFloat(tr.querySelector('.tm-stock-base').value) || 0;
 
             const cant = parseFloat(cantInput.value) || 0;
             const equiv = parseFloat(unidadSel.selectedOptions[0]?.dataset.equivalencia) || 1;
-            const cantidadBase = cant * equiv;
-
+            const cantidadBase = cant * equiv;                 // cantidad_ingresada * unidad
             baseInput.value = cantidadBase;
 
-            // Validación visual de stock
-            if (cantidadBase > stockBase) {
-                cantInput.classList.add('is-invalid');
-            } else {
-                cantInput.classList.remove('is-invalid');
-            }
+            const loteOpt = loteSel.selectedOptions[0];
+            const tieneLote = !!(loteOpt && loteOpt.value !== '');
+            const limite = tieneLote ? (parseFloat(loteOpt.dataset.cantidadReal) || 0) : 0;
+
+            // Si ya eligió lote, se quita el rojo del select
+            if (tieneLote) loteSel.classList.remove('is-invalid');
+
+            // Solo se evalúa el exceso cuando hay lote elegido
+            const excede = tieneLote && cantidadBase > limite + TM_EPSILON;
+
+            cantInput.classList.toggle('is-invalid', excede);
+            tr.dataset.excede = excede ? '1' : '0';
+            tr.dataset.limite = limite;
+
+            const fb = tr.querySelector('.tm-feedback');
+            if (fb) fb.textContent = `Excede el lote (máx. ${limite})`;
         }
 
         /* ---------- Contador ---------- */
@@ -354,178 +381,7 @@
             tmActualizarContador();
         }
 
-        /* ---------- Enviar traspasos (uno por uno) ---------- */
-        /* ---------- Simulación: reporte de lo que se enviaría ---------- */
-        // async function tmEnviarTraspasosMasivos() {
-        //     const origenId = document.getElementById('tm_origen_id').value;
-        //     const destinoId = document.getElementById('tm_destino_id').value;
-        //     const observ = document.getElementById('tm_observaciones').value || '';
-
-        //     // 🔒 ENVÍO DESHABILITADO: solo reporte
-        //     if (!origenId) return Swal.fire('Falta origen', 'Seleccione el almacén de origen.', 'warning');
-        //     if (!destinoId) return Swal.fire('Falta destino', 'Seleccione el almacén de destino.', 'warning');
-        //     if (origenId === destinoId) {
-        //         return Swal.fire('Error', 'El destino no puede ser igual al origen.', 'error');
-        //     }
-
-        //     const filas = Array.from(document.querySelectorAll('#tm_tbody_carrito tr'));
-        //     if (!filas.length) {
-        //         return Swal.fire('Carrito vacío', 'Agregue al menos un producto.', 'warning');
-        //     }
-
-        //     // Preparar items (misma estructura que usaba el envío real)
-        //     const items = filas.map(tr => ({
-        //         id: tr.dataset.productoId,
-        //         nombre: tr.dataset.productoNombre || tr.dataset.productoId,
-        //         cantidadBase: parseFloat(tr.querySelector('.tm-cantidad-base').value) || 0,
-        //         loteId: tr.querySelector('.tm-lote-select').value || '',
-        //         stockBase: parseFloat(tr.querySelector('.tm-stock-base').value) || 0,
-        //         unidad: tr.querySelector('.tm-unidad-select')?.selectedOptions[0]?.dataset?.medida || '',
-        //         cantidadUI: parseFloat(tr.querySelector('.tm-cantidad').value) || 0
-        //     }));
-
-        //     // Validar cantidades
-        //     const invalidos = items.filter(i => !(i.cantidadBase > 0));
-        //     if (invalidos.length) {
-        //         return Swal.fire('Error', 'Hay filas con cantidad inválida (0 o vacía).', 'error');
-        //     }
-
-        //     // =========================================================
-        //     // 🔍 REPORTE EN CONSOLA
-        //     // =========================================================
-        //     const origenNombre = document.querySelector('#tm_origen_id  option:checked')?.textContent?.trim() || origenId;
-        //     const destinoNombre = document.querySelector('#tm_destino_id option:checked')?.textContent?.trim() || destinoId;
-
-        //     console.group('%c📦 REPORTE DE TRASPASO MASIVO (SIMULACIÓN — NO SE ENVÍA)', 'color:#0d6efd;font-weight:bold;font-size:13px');
-        //     console.log('Origen :', origenNombre, `(id=${origenId})`);
-        //     console.log('Destino:', destinoNombre, `(id=${destinoId})`);
-        //     console.log('Observaciones:', observ || '(sin observaciones)');
-        //     console.log('Productos:', items.length);
-        //     console.table(items.map((it, idx) => ({
-        //         '#': idx + 1,
-        //         Producto: it.nombre,
-        //         'Cant. UI': it.cantidadUI,
-        //         Unidad: it.unidad || '-',
-        //         'Cant. base': it.cantidadBase,
-        //         'Stock base': it.stockBase,
-        //         'Lote ID': it.loteId || '(automático)',
-        //         'Producto ID': it.id
-        //     })));
-        //     console.log('Payload que se enviaría por cada producto:', items.map(it => ({
-        //         almacen_origen_id: origenId,
-        //         almacen_destino_id: destinoId,
-        //         producto_id: it.id,
-        //         lote_id: it.loteId,
-        //         cantidad: it.cantidadBase,
-        //         observaciones: observ,
-        //         id_traspaso_id: 0,          // 0 en el primero, luego el folio
-        //         codigo_traspaso: ''
-        //     })));
-        //     console.groupEnd();
-
-        //     // =========================================================
-        //     // 🔍 REPORTE EN SWEETALERT
-        //     // =========================================================
-        //     const filasHtml = items.map((it, idx) => {
-        //         const loteTxt = it.loteId ? `Lote #${it.loteId}` : 'Lote automático (PEPS)';
-        //         const stockOk = it.cantidadBase <= it.stockBase;
-        //         const badge = stockOk
-        //             ? '<span class="badge bg-success-subtle text-success-emphasis">OK</span>'
-        //             : '<span class="badge bg-danger-subtle text-danger-emphasis">EXCEDE</span>';
-        //         return `
-        //     <tr>
-        //         <td class="text-center">${idx + 1}</td>
-        //         <td>
-        //             <div class="fw-semibold">${it.nombre}</div>
-        //             <small class="text-body-secondary">${loteTxt}</small>
-        //         </td>
-        //         <td class="text-end">${it.cantidadUI} ${it.unidad || ''}</td>
-        //         <td class="text-end"><b>${it.cantidadBase}</b></td>
-        //         <td class="text-end">${it.stockBase}</td>
-        //         <td class="text-center">${badge}</td>
-        //     </tr>`;
-        //     }).join('');
-
-        //     const totalBase = items.reduce((s, it) => s + it.cantidadBase, 0);
-
-        //     Swal.fire({
-        //         icon: 'info',
-        //         title: '🧪 Simulación de envío (NO se envía)',
-        //         width: 900,
-        //         html: `
-        //     <div class="text-start">
-        //         <div class="alert alert-warning py-2 px-3 small mb-3">
-        //             <i class="bi bi-info-circle me-1"></i>
-        //             El envío está <b>deshabilitado</b>. Este es el reporte de lo que se enviaría.
-        //         </div>
-        //         <div class="row g-2 mb-3">
-        //             <div class="col-md-6">
-        //                 <div class="border rounded p-2 small">
-        //                     <div class="text-body-secondary">Origen</div>
-        //                     <div class="fw-semibold">${origenNombre}</div>
-        //                 </div>
-        //             </div>
-        //             <div class="col-md-6">
-        //                 <div class="border rounded p-2 small">
-        //                     <div class="text-body-secondary">Destino</div>
-        //                     <div class="fw-semibold">${destinoNombre}</div>
-        //                 </div>
-        //             </div>
-        //             <div class="col-12">
-        //                 <div class="border rounded p-2 small">
-        //                     <div class="text-body-secondary">Observaciones</div>
-        //                     <div>${observ || '<em class="text-body-secondary">(sin observaciones)</em>'}</div>
-        //                 </div>
-        //             </div>
-        //         </div>
-
-        //         <div class="table-responsive" style="max-height:340px;overflow-y:auto">
-        //             <table class="table table-sm align-middle mb-0">
-        //                 <thead class="table-light sticky-top">
-        //                     <tr>
-        //                         <th style="width:40px" class="text-center">#</th>
-        //                         <th>Producto</th>
-        //                         <th class="text-end">Cant. UI</th>
-        //                         <th class="text-end">Cant. base</th>
-        //                         <th class="text-end">Stock base</th>
-        //                         <th class="text-center">Estado</th>
-        //                     </tr>
-        //                 </thead>
-        //                 <tbody>${filasHtml}</tbody>
-        //                 <tfoot class="table-light">
-        //                     <tr>
-        //                         <th colspan="3" class="text-end">Total base:</th>
-        //                         <th class="text-end">${totalBase}</th>
-        //                         <th colspan="2"></th>
-        //                     </tr>
-        //                 </tfoot>
-        //             </table>
-        //         </div>
-
-        //         <div class="text-body-secondary small mt-2">
-        //             <i class="bi bi-terminal me-1"></i>
-        //             Revisa la consola del navegador para ver el payload completo.
-        //         </div>
-        //     </div>
-        // `,
-        //         confirmButtonText: 'Entendido',
-        //         confirmButtonColor: '#0d6efd',
-        //         allowOutsideClick: true
-        //     });
-        // }
-
-
-
-
-
-
-
-
-
-
-
-
-
+        /* ---------- Enviar traspaso masivo (una sola transacción) ---------- */
         async function tmEnviarTraspasosMasivos() {
             const origenId = document.getElementById('tm_origen_id').value;
             const destinoId = document.getElementById('tm_destino_id').value;
@@ -543,27 +399,43 @@
                 return Swal.fire('Carrito vacío', 'Agregue al menos un producto.', 'warning');
             }
 
+            // Revalidar todas las filas con su estado actual
+            filas.forEach(tmRecalcularFila);
+
+            // Lote obligatorio en todas las filas
+            const sinLote = filas.filter(tr => !tr.querySelector('.tm-lote-select').value);
+            if (sinLote.length) {
+                sinLote.forEach(tr => tr.querySelector('.tm-lote-select').classList.add('is-invalid'));
+                return Swal.fire(
+                    'Falta seleccionar lote',
+                    'Estos productos no tienen lote:<br><b>' +
+                    sinLote.map(tr => tr.dataset.productoNombre).join('<br>') + '</b>',
+                    'warning'
+                );
+            }
+
             // Preparar items
             const items = filas.map(tr => ({
                 producto_id: tr.dataset.productoId,
                 nombre: tr.dataset.productoNombre || tr.dataset.productoId,
                 cantidad: parseFloat(tr.querySelector('.tm-cantidad-base').value) || 0,
-                lote_id: tr.querySelector('.tm-lote-select').value || '',
-                stockBase: parseFloat(tr.querySelector('.tm-stock-base').value) || 0
+                lote_id: tr.querySelector('.tm-lote-select').value,
+                limite: parseFloat(tr.dataset.limite) || 0
             }));
 
-            // Validaciones previas en cliente
+            // Cantidades inválidas
             const invalidos = items.filter(i => !(i.cantidad > 0));
             if (invalidos.length) {
                 return Swal.fire('Error', 'Hay filas con cantidad inválida (0 o vacía).', 'error');
             }
 
-            const excedidos = items.filter(i => i.cantidad > i.stockBase);
+            // Cantidades que exceden el lote
+            const excedidos = items.filter(i => i.cantidad > i.limite + TM_EPSILON);
             if (excedidos.length) {
                 return Swal.fire(
-                    'Stock insuficiente',
-                    'Estos productos exceden el stock disponible:<br><b>' +
-                    excedidos.map(i => i.nombre).join('<br>') + '</b>',
+                    'Cantidad excede el lote',
+                    'Estos productos exceden la cantidad del lote seleccionado:<br><b>' +
+                    excedidos.map(i => `${i.nombre} (${i.cantidad} > ${i.limite})`).join('<br>') + '</b>',
                     'error'
                 );
             }
@@ -650,12 +522,9 @@
             } finally {
                 btnEnviar.disabled = false;
             }
-        }  // /* ---------- Wiring ---------- */
+        }
 
-
-
-
-
+        /* ---------- Wiring ---------- */
         document.addEventListener('DOMContentLoaded', function () {
             const modalEl = document.getElementById('modalTraspasoMasivo');
             if (!modalEl) return;
@@ -688,6 +557,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         const origen = document.getElementById('tm_origen_id');
         const destino = document.getElementById('tm_destino_id');
+        if (!origen || !destino) return;
 
         // Guardamos las opciones originales (incluye el placeholder)
         const origenOpts = Array.from(origen.options).map(o => ({ value: o.value, text: o.text }));

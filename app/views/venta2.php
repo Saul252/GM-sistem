@@ -4,14 +4,10 @@
 <head>
 
     <meta charset="UTF-8" name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Ventas | Sistema</title>
     <link rel="icon" type="image/png" href="/cfsistem/public/assets/logo.png">
-
     <link rel="shortcut icon" href="/cfsistem/public/assets/logo.ico" type="image/x-icon">
-
     <?php
-
     require_once __DIR__ . '/layout/icono.php' ?>
     <?php if (function_exists('cargarEstilos')) {
         cargarEstilos();
@@ -404,6 +400,12 @@
                                             style="font-size:1.8rem;">
                                             $0.00
                                         </div>
+                                        <button type="button"
+                                            class="btn btn-primary d-flex align-items-center gap-2 px-3 border-0"
+                                            onclick="abrirModalCrearVale()" title="Agregar nuevo vale">
+                                            <i class="bi bi-ticket-perforated"></i>
+                                            <i class="bi bi-plus-lg"></i>
+                                        </button>
                                     </div>
 
                                     <p class="text-success-50 small mb-3 text-uppercase fw-semibold tracking-wider text-end"
@@ -484,25 +486,21 @@
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <?php require_once __DIR__ . '/ventasModales/modalIframe.php'; ?>
+    <?php require_once __DIR__ . '/ventasModales/valeModal.php'; ?>
 
     <script>
-
         function vaciarTablaEditar() {
             // 1. Remueve todas las filas del tbody
             $('#tablaDetalleEditar tbody').empty();
-
             // 2. Muestra el estado vacío (empty state)
             $('#emptyStateEditar').removeClass('d-none');
-
             // 3. Recalcula el total enviando null
             calcularTotalSolEditar(null);
         }
 
         async function recargarProductosEditar() {
-
             const id = $('#almacen_id_editar').val();
             const $select = $('#buscadorProductosEditar');
-
             if (!id) return;
 
             const url = `/cfsistem/app/controllers/accesoController.php?action=obtenerProductosAlmacen&id=${id}`;
@@ -510,12 +508,10 @@
 
             // 1. Hacemos la petición
             const resp = await fetch(url);
-
             // 2. Leemos la respuesta como TEXTO plano primero para ver si hay errores de PHP
             const textoServidor = await resp.text();
             console.log("=== RESPUESTA CRUDA DEL SERVIDOR ===");
             console.log(textoServidor);
-
             // 3. Intentamos convertir a JSON
             let res;
             try {
@@ -524,7 +520,6 @@
                 console.error("❌ EL SERVIDOR NO DEVOLVIÓ JSON VÁLIDO. Mira el texto arriba.");
                 return;
             }
-
             console.log("=== JSON DECODIFICADO ===", res);
 
             if (!res.success) {
@@ -538,9 +533,8 @@
 
             if (Array.isArray(res.data)) {
                 res.data.forEach(pr => {
-                    const nombreUpper = (pr.nombre || '').toUpperCase();   // 🔥 MAYÚSCULAS
-                    const skuUpper = (pr.sku || '').toUpperCase();      // 🔥 MAYÚSCULAS
-
+                    const nombreUpper = (pr.nombre || '').toUpperCase(); // 🔥 MAYÚSCULAS
+                    const skuUpper = (pr.sku || '').toUpperCase();       // 🔥 MAYÚSCULAS
                     const option = new Option(`[${skuUpper}] ${nombreUpper}`, pr.producto_id, false, false);
 
                     $(option).attr({
@@ -555,7 +549,6 @@
                         'data-factor': pr.factor_conversion || 1,
                         'data-stock': pr.stock || 1
                     });
-
                     $select.append(option);
                 });
             }
@@ -563,6 +556,7 @@
             // Notificar a Select2 del cambio
             $select.trigger('change.select2');
         }
+
         const URL_CONTROLADOR_EDITAR = '/cfsistem/app/controllers/cotizacionesController.php';
         let total_inicial = 0;
         let cliente_nombre = '';
@@ -570,24 +564,16 @@
         let recalculandoFilaEditar = false;
 
         // 1. Buscador de productos (sin dropdownParent por el overflow-hidden)
-        $('#buscadorProductosEditar').select2({
-            theme: 'bootstrap-5'
-        });
-
+        $('#buscadorProductosEditar').select2({ theme: 'bootstrap-5' });
         // 2. Select de vendedor
-        $('#select-vendedor1').select2({
-            theme: 'bootstrap-5'
-        });
-
+        $('#select-vendedor1').select2({ theme: 'bootstrap-5' });
         // 3. Cualquier OTRO .select2-pagina que NO sean los dos anteriores
         $('.select2-pagina').not('#buscadorProductosEditar, #select-vendedor1').each(function () {
-            $(this).select2({
-                theme: 'bootstrap-5'
-            });
+            $(this).select2({ theme: 'bootstrap-5' });
         });
+
         $(document).ready(async function () {
             try {
-
                 await cargarVendedores3();
                 await cargarClientes();
             } catch (error) {
@@ -608,7 +594,6 @@
             try {
                 const url = '/cfsistem/app/controllers/accesoController.php?action=obtenerUsuarios';
                 const respuesta = await fetch(url);
-
                 if (!respuesta.ok) throw new Error('Error en la respuesta del servidor');
 
                 const resultado = await respuesta.json();
@@ -621,11 +606,10 @@
                         select.appendChild(opcion);
                     });
 
-                    // Prioridad: 
+                    // Prioridad:
                     // 1. vendedor_id (si se recibe explícitamente en la función)
                     // 2. idUsuarioSesion (ID guardado en la sesión de PHP)
                     const valorASeleccionar = vendedor_id || idUsuarioSesion;
-
                     if (valorASeleccionar) {
                         $('#select-vendedor1').val(valorASeleccionar).trigger('change.select2');
                     }
@@ -637,9 +621,9 @@
                 console.error('Error al ejecutar cargarVendedores3:', error);
             }
         }
+
         async function cargarClientes() {
             console.log("cargo clientes");
-
             const almacenId = $('#almacen_id_editar').val();
             const select = document.getElementById('cliente_id_editar');
             if (!select) return;
@@ -647,29 +631,22 @@
             try {
                 const url = '/cfsistem/app/controllers/accesoController.php?action=obtenerClientes';
                 const respuesta = await fetch(url);
-
                 if (!respuesta.ok) throw new Error('Error en la respuesta del servidor');
 
                 const resultado = await respuesta.json();
                 console.log(resultado);
 
                 if (resultado.success && Array.isArray(resultado.data)) {
-
                     // FILTRADO
                     const clientesFiltrados = resultado.data.filter(cliente => {
                         const nombreNorm = String(cliente.nombre_comercial || '').toLowerCase().trim();
                         const esPublicoGeneral = nombreNorm.includes('publico en general') || nombreNorm.includes('público en general');
-
-                        if (esPublicoGeneral) {
-                            return cliente.almacen_id == almacenId;
-                        }
-
+                        if (esPublicoGeneral) return cliente.almacen_id == almacenId;
                         return true;
                     });
 
                     // 🔥 Construir opciones con data-* forzados a string
                     const fragment = document.createDocumentFragment();
-
                     const first = document.createElement('option');
                     first.value = '';
                     first.textContent = '-- Seleccione un cliente --';
@@ -679,11 +656,9 @@
                         const opcion = document.createElement('option');
                         opcion.value = cliente.id;
                         opcion.textContent = String(cliente.nombre_comercial || '').toUpperCase();
-
                         opcion.dataset.nombre = String(cliente.nombre_comercial || '');
                         opcion.dataset.razonSocial = String(cliente.razon_social || '');
                         opcion.dataset.contacto = String(cliente.contacto || '');
-
                         fragment.appendChild(opcion);
                     });
 
@@ -700,41 +675,32 @@
                         width: 'resolve',
                         matcher: function (params, data) {
                             if (!params.term || params.term.trim() === '') return data;
-
                             const term = String(params.term).toLowerCase().trim();
                             const text = String(data.text || '').toLowerCase();
-
                             const $el = $(data.element);
                             const razonSocial = String($el.data('razonSocial') || '').toLowerCase();
                             const contacto = String($el.data('contacto') || '').toLowerCase();
-
-                            if (text.includes(term) || razonSocial.includes(term) || contacto.includes(term)) {
-                                return data;
-                            }
-
+                            if (text.includes(term) || razonSocial.includes(term) || contacto.includes(term)) return data;
                             return null;
                         },
                         templateResult: function (state) {
                             if (!state.id) return state.text;
-
                             const $opt = $(state.element);
                             const nombre = String($opt.data('nombre') || state.text || '');
                             const razonSocial = String($opt.data('razonSocial') || '');
                             const contacto = String($opt.data('contacto') || '');
-
                             if (!razonSocial && !contacto) {
                                 return $(`<span class="fw-semibold">${nombre.toUpperCase()}</span>`);
                             }
-
                             return $(`
-                        <div class="d-flex flex-column">
-                            <span class="fw-semibold">${nombre.toUpperCase()}</span>
-                            <div class="d-flex justify-content-between align-items-center gap-2 mt-1">
-                                <small class="text-truncate" style="max-width:65%;">${razonSocial.toUpperCase()}</small>
-                                <small class="fw-semibold text-nowrap">${contacto ? `👤 ${contacto.toUpperCase()}` : ''}</small>
+                            <div class="d-flex flex-column">
+                                <span class="fw-semibold">${nombre.toUpperCase()}</span>
+                                <div class="d-flex justify-content-between align-items-center gap-2 mt-1">
+                                    <small class="text-truncate" style="max-width:65%;">${razonSocial.toUpperCase()}</small>
+                                    <small class="fw-semibold text-nowrap">${contacto ? `👤 ${contacto.toUpperCase()}` : ''}</small>
+                                </div>
                             </div>
-                        </div>
-                    `);
+                        `);
                         },
                         templateSelection: function (state) {
                             if (!state.id) return state.text;
@@ -742,10 +708,6 @@
                             return nombre.toUpperCase();
                         }
                     });
-
-                    // SELECCIÓN AUTOMÁTICA DEL PRIMER REGISTRO
-
-
                 } else {
                     select.innerHTML = '<option value="">No se pudieron cargar los usuarios</option>';
                     $(select).trigger('change.select2');
@@ -755,7 +717,10 @@
                 $(select).trigger('change.select2');
                 console.error('Error al ejecutar cargarClientes:', error);
             }
-        }  // CALCULAR TOTAL EDITAR
+        }
+
+        // =====================================================
+        // CALCULAR TOTAL EDITAR
         // =====================================================
         function calcularTotalSolEditar(input) {
             if (recalculandoFilaEditar) return;
@@ -766,7 +731,6 @@
                 if (fila) {
                     const cantidad = parseFloat(fila.querySelector('.cantidad-editar')?.value) || 0;
                     const precioUnitarioOriginal = parseFloat(fila.querySelector('.precio-unitario-editar')?.value) || 0;
-
                     const precioTotal = cantidad * precioUnitarioOriginal;
                     fila.querySelector('.precio-total-editar').value = precioTotal.toFixed(2);
                 }
@@ -783,15 +747,11 @@
                 });
                 document.getElementById('totalCotizacionEditar').value = totalCompraEditar.toFixed(2);
                 calcularCambio();
-
             } finally {
                 recalculandoFilaEditar = false;
             }
         }
 
-        // =====================================================
-        // RECARGAR PRODUCTOS
-        // =====================================================
         // =====================================================
         // EVENTO SELECT2: AGREGAR PRODUCTO
         // =====================================================
@@ -809,10 +769,7 @@
 
             let opcionesUnidad = ``;
             medidas.forEach(m => {
-                opcionesUnidad += `
-        <option value="${m.id}" data-equivalencia="${m.equivalencia}" data-medida-id="${m.id}">
-            ${m.nombre}
-        </option>`;
+                opcionesUnidad += `<option value="${m.id}" data-equivalencia="${m.equivalencia}" data-medida-id="${m.id}">${m.nombre}</option>`;
             });
 
             const preMin = parseFloat(d.premin) || 0;
@@ -821,100 +778,55 @@
             const factor = parseFloat(d.factor) || 1;
 
             $('#tablaDetalleEditar tbody').append(`
-    <tr id="filaEditar-${id}">
-
-      <td><b>${d.nombre}</b> <small class="text-body-secondary text-truncate" style="font-size:0.75em;">[${d.sku}]</small></td>
-
-        <td class="ps-4">
-            <input
-                type="hidden"
-                name="itemsEditar[${id}][exis]"
-                class="cantidad-exis"
-                value="${d.stock}"
-                min="0.01"
-                required>
-            <span>${d.stock / d.factor}</span>
-            <b> ${d.ur}</b>
-        </td>
-
-        <td>
-            <input
-                type="number"
-                name="itemsEditar[${id}][cant]"
-                class="form-control cantidad-editar"
-                step="0.01"
-                value="1"
-                min="0.01"
-                required
-                onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductosEditar').select2('open'); }"
-                oninput="actualizarEquivalencia(this);calcularTotalSolEditar(this)" required>
-            <input
-                type="hidden"
-                name="itemsEditar[${id}][equivalencia]"
-                class="form-control equivalencia"
-                value="1">
-        </td>
-
-        <td>
-            <select
-                name="itemsEditar[${id}][unidad]"
-                class="form-select unidad-select-editar"
-                onchange="actualizarEquivalencia(this);calcularPrecioSugeridoEditar(this)">
-                ${opcionesUnidad}
-            </select>
-        </td>
-
-        <td>
-            <select
-                name="itemsEditar[${id}][tipoPrecio]"
-                class="form-select tipoPrecio-select-editar"
-                onchange="calcularPrecioSugeridoEditar(this)" required>
-               
-                <option value="minorista" data-precio="${preMin}">Min $${(preMin * factor).toFixed(2)} x ${d.ur}</option>
-                <option value="mayorista" data-precio="${preMat}">May $${(preMat * factor).toFixed(2)} x ${d.ur}</option>
-                <option value="distribuidor" data-precio="${preDis}">Dis $${(preDis * factor).toFixed(2)} x ${d.ur}</option>
-            </select>
-        </td>
-
-        <td>
-            <input
-                type="number"
-                lang="en-US"
-                name="itemsEditar[${id}][precioUnitario]"
-                class="form-control precio-unitario-editar"
-                step="0.01"
-                min="0.01"
-                placeholder="0.00"
-                required
-                onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductosEditar').select2('open'); }"
-                oninput="calcularTotalSolEditar(this)">
-        </td>
-
-        <td style="min-width:140px;">
-            <input
-                type="number"
-                lang="en-US"
-                name="itemsEditar[${id}][precio]"
-                class="form-control precio-total-editar fw-bold text-success"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductosEditar').select2('open'); }"
-                oninput="calcularTotalSolEditar(this)"
-                style="font-size:1.1rem; height:40px;">
-        </td>
-
-        <td class="text-center">
-            <button type="button" class="btn btn-link text-danger p-0" onclick="quitarFilaEditar('${id}')">
-                <i class="bi bi-trash fs-5"></i>
-            </button>
-        </td>
-    </tr>
-    `);
+            <tr id="filaEditar-${id}">
+                <td><b>${d.nombre}</b> <small class="text-body-secondary text-truncate" style="font-size:0.75em;">[${d.sku}]</small></td>
+                <td class="ps-4">
+                    <input type="hidden" name="itemsEditar[${id}][exis]" class="cantidad-exis" value="${d.stock}" min="0.01" required>
+                    <span>${d.stock / d.factor}</span>
+                    <b> ${d.ur}</b>
+                </td>
+                <td>
+                    <input type="number" name="itemsEditar[${id}][cant]" class="form-control cantidad-editar" step="0.01" value="1" min="0.01" required
+                        onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductosEditar').select2('open'); }"
+                        oninput="actualizarEquivalencia(this);calcularTotalSolEditar(this)" required>
+                    <input type="hidden" name="itemsEditar[${id}][equivalencia]" class="form-control equivalencia" value="1">
+                </td>
+                <td>
+                    <select name="itemsEditar[${id}][unidad]" class="form-select unidad-select-editar"
+                        onchange="actualizarEquivalencia(this);calcularPrecioSugeridoEditar(this)">
+                        ${opcionesUnidad}
+                    </select>
+                </td>
+                <td>
+                    <select name="itemsEditar[${id}][tipoPrecio]" class="form-select tipoPrecio-select-editar"
+                        onchange="calcularPrecioSugeridoEditar(this)" required>
+                        <option value="minorista" data-precio="${preMin}">Min $${(preMin * factor).toFixed(2)} x ${d.ur}</option>
+                        <option value="mayorista" data-precio="${preMat}">May $${(preMat * factor).toFixed(2)} x ${d.ur}</option>
+                        <option value="distribuidor" data-precio="${preDis}">Dis $${(preDis * factor).toFixed(2)} x ${d.ur}</option>
+                    </select>
+                </td>
+                <td>
+                    <input type="number" lang="en-US" name="itemsEditar[${id}][precioUnitario]" class="form-control precio-unitario-editar"
+                        step="0.01" min="0.01" placeholder="0.00" required
+                        onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductosEditar').select2('open'); }"
+                        oninput="calcularTotalSolEditar(this)">
+                </td>
+                <td style="min-width:140px;">
+                    <input type="number" lang="en-US" name="itemsEditar[${id}][precio]" class="form-control precio-total-editar fw-bold text-success"
+                        step="0.01" min="0" placeholder="0.00"
+                        onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductosEditar').select2('open'); }"
+                        oninput="calcularTotalSolEditar(this)" style="font-size:1.1rem; height:40px;">
+                </td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-link text-danger p-0" onclick="quitarFilaEditar('${id}')">
+                        <i class="bi bi-trash fs-5"></i>
+                    </button>
+                </td>
+            </tr>
+        `);
 
             // 🔥 Disparar el cálculo de precio sugerido al agregar el producto
             const $fila = $(`#filaEditar-${id}`);
-
             // Opcional: fijar "minorista" por defecto (descomenta si lo quieres)
             // $fila.find('.tipoPrecio-select-editar').val('minorista');
 
@@ -930,75 +842,50 @@
                 $(`#filaEditar-${id} .cantidad-editar`).focus().select();
             }, 0);
         });
-        function validarExistencias(fila, cantidad, equivalencia, existencias) {
 
+        function validarExistencias(fila, cantidad, equivalencia, existencias) {
             const maximoPermitido = existencias / equivalencia;
             const soli = cantidad * equivalencia;
             console.log(cantidad, equivalencia, existencias);
             console.log(soli, maximoPermitido);
 
             if (soli > existencias) {
-
                 fila.find('.cantidad-editar').val(maximoPermitido.toFixed(4));
-
                 Swal.fire({
                     icon: 'warning',
                     title: 'Existencias insuficientes',
                     text: `Solo hay ${maximoPermitido.toFixed(4)} unidades disponibles.`
                 });
-
                 return maximoPermitido;
             }
-
             return cantidad;
         }
 
         function actualizarEquivalencia(input) {
-
             const fila = $(input).closest('tr');
-
             const cantidad = parseFloat(fila.find('.cantidad-editar').val()) || 0;
             const existencias = parseFloat(fila.find('.cantidad-exis').val()) || 0;
-
             const unidad = fila.find('.unidad-select-editar').val();
 
             // Todavía no se eligió una unidad
-            if (!unidad || unidad == "0") {
-                return;
-            }
+            if (!unidad || unidad == "0") return;
 
             let equivalencia = parseFloat(
                 fila.find('.unidad-select-editar option:selected').data('equivalencia')
             );
-
-            if (isNaN(equivalencia) || equivalencia <= 0) {
-                return;
-            }
+            if (isNaN(equivalencia) || equivalencia <= 0) return;
 
             // Obtener la equivalencia inversa
-
             equivalencia = 1 / equivalencia;
 
             // Solo redondear si es >= 1 y está muy cerca de un entero
-            if (
-                equivalencia >= 1 &&
-                Math.abs(equivalencia - Math.round(equivalencia)) <= 0.00001
-            ) {
+            if (equivalencia >= 1 && Math.abs(equivalencia - Math.round(equivalencia)) <= 0.00001) {
                 equivalencia = Math.round(equivalencia);
             }
 
-            // Si está prácticamente en un entero, redondearlo
-
             // Guardar el valor que se enviará
             fila.find('.equivalencia').val(equivalencia);
-
-            validarExistencias(
-                fila,
-                cantidad,
-                equivalencia,
-                existencias
-            );
-
+            validarExistencias(fila, cantidad, equivalencia, existencias);
             calcularTotalSolEditar(input);
         }
 
@@ -1029,26 +916,24 @@
                 e.target.dataset.editado = "1";
             }
         });
+
         document.addEventListener('DOMContentLoaded', () => {
             // 1. Cargas iniciales
             recargarProductosEditar();
             cargarPersonalDespacho();
             cargarClientes();
             vaciarTablaEditar();
+
             // 2. Manejo del select de almacén
             const selectAlmacen = document.getElementById('almacen_id_editar');
-
             if (selectAlmacen) {
                 selectAlmacen.addEventListener('change', function () {
                     const almacenId = this.value;
-
                     if (!almacenId) {
                         console.log('Se deseleccionó el almacén');
                         return;
                     }
-
                     console.log(`Almacén cambiado a ID: ${almacenId} - ${this.options[this.selectedIndex].text}`);
-
                     // Ejecución de funciones
                     recargarProductosEditar();
                     cargarPersonalDespacho();
@@ -1057,15 +942,11 @@
                 });
             }
         });
+
         function verificarMetodoPago(metodo) {
-
-
-
-
             const contenedor = document.getElementById('contenedorReferencia');
             const contenedorcambio = document.getElementById('contenedor_cambio');
             const input = document.getElementById('inputReferencia');
-
             if (!contenedor || !input) return;
 
             if (metodo === 'Tarjeta' || metodo === 'Transferencia') {
@@ -1076,9 +957,7 @@
                     $('#monto_pagar').val(totalVenta);
                     contenedorcambio.classList.add('d-none');
                     calcularCambio();
-
-                }
-                else {
+                } else {
                     contenedor.style.display = 'block';
                     input.required = true;
                     const totalVenta = parseFloat($('#totalCotizacionEditar').val()) || 0;
@@ -1086,7 +965,6 @@
                     contenedorcambio.classList.add('d-none');
                     calcularCambio();
                 }
-
             } else {
                 contenedor.style.display = 'none';
                 input.required = false;
@@ -1095,9 +973,9 @@
                 calcularCambio();
             }
         }
+
         // =====================================================
         // GUARDAR ACTUALIZACIÓN (SUBMIT FORM)
-        // =====================================================
         // =====================================================
         $('#formEditarSolicitud').on('submit', async function (e) {
             e.preventDefault();
@@ -1113,17 +991,13 @@
             const totalVenta = parseFloat($('#totalCotizacionEditar').val()) || 0;
             const montoPagado = parseFloat($('#monto_pagar').val()) || 0; // Dinero real recibido para cobro/cambio
 
-            // =========================================================
             // VALIDACIÓN: Verificar que el dinero recibido cubra el total
-            // =========================================================
             if (montoPagado < totalVenta) {
                 Swal.fire({
                     title: 'Monto insuficiente',
                     text: `No es posible continuar por el monto ingresado ($${montoPagado.toFixed(2)}). Debe ser igual o mayor al total ($${totalVenta.toFixed(2)}).`,
                     icon: 'warning',
-                    customClass: {
-                        popup: 'rounded-4 bg-body text-body'
-                    }
+                    customClass: { popup: 'rounded-4 bg-body text-body' }
                 });
                 $btnFinalizar.prop('disabled', false); // Rehabilitar el botón
                 return; // Detener la ejecución
@@ -1133,7 +1007,7 @@
                 accion: 'guardar_venta',
                 id_cliente: $('#cliente_id_editar').val(),
                 id_vendedor: $('#select-vendedor1').val(),
-                monto_pagado: montoPagado, // Queda asignado exactamente como lo tenías
+                monto_pagado: montoPagado,
                 monto_usado_favor: 0,
                 total_venta: totalVenta,
                 almacen_id: $('#almacen_id_editar').val(),
@@ -1150,7 +1024,6 @@
             $('#tablaDetalleEditar tbody tr').each(function () {
                 const fila = $(this);
                 const id = fila.attr('id').replace('filaEditar-', '');
-
                 const unidadSelect = fila.find('.unidad-select-editar option:selected');
                 const tipoPrecioSelect = fila.find('.tipoPrecio-select-editar option:selected');
                 let cantidadInicial = parseFloat(fila.find('.cantidad-editar').val()) || 0;
@@ -1182,12 +1055,9 @@
             try {
                 const resp = await fetch(`/cfsistem/app/controllers/cajaRapidaController.php`, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
-
                 const res = await resp.json();
 
                 if (res.status === 'success') {
@@ -1196,32 +1066,31 @@
                     const iconoFinal = esEntregaTotal ? 'success' : 'warning';
 
                     let htmlExtra = `<p class="mb-2">Folio: <span class="badge bg-body-secondary text-body border">${res.folio || 'N/A'}</span></p>`;
-
                     if (tieneDeuda) {
                         htmlExtra += `
-                <div class="alert alert-danger py-1 px-2 border-0 mb-2" style="font-size:0.75rem; border-radius:10px;">
-                    <i class="bi bi-exclamation-circle-fill me-1"></i> Saldo pendiente registrado en cuenta
-                </div>`;
+                        <div class="alert alert-danger py-1 px-2 border-0 mb-2" style="font-size:0.75rem; border-radius:10px;">
+                            <i class="bi bi-exclamation-circle-fill me-1"></i> Saldo pendiente registrado en cuenta
+                        </div>`;
                     }
 
                     // Calcular cambio para mostrarlo en el SweetAlert final de éxito si aplica
                     const cambio = montoPagado - totalVenta;
                     let htmlCambio = cambio > 0
                         ? `<div class="alert bg-success-subtle text-success border-0 fw-bold py-2 mb-3" style="border-radius:12px; font-size:1rem;">
-                    Cambio a entregar: $${cambio.toFixed(2)}
-                   </div>`
+                        Cambio a entregar: $${cambio.toFixed(2)}
+                       </div>`
                         : '';
 
                     Swal.fire({
                         title: esEntregaTotal ? '¡Venta Exitosa!' : 'Entrega Parcial Registrada',
                         html: `
-                <div class="alert bg-body-tertiary border-0 small text-start py-2 mb-2" style="border-radius:12px;">
-                    ${res.message || 'Operación realizada correctamente.'}
-                </div>
-                ${htmlCambio}
-                ${htmlExtra}
-                <p class="text-body-secondary small mb-0">¿Deseas imprimir el comprobante?</p>
-            `,
+                        <div class="alert bg-body-tertiary border-0 small text-start py-2 mb-2" style="border-radius:12px;">
+                            ${res.message || 'Operación realizada correctamente.'}
+                        </div>
+                        ${htmlCambio}
+                        ${htmlExtra}
+                        <p class="text-body-secondary small mb-0">¿Deseas imprimir el comprobante?</p>
+                    `,
                         icon: iconoFinal,
                         showDenyButton: true,
                         showCancelButton: true,
@@ -1230,54 +1099,49 @@
                         cancelButtonText: 'Cerrar',
                         confirmButtonColor: '#34c759',
                         denyButtonColor: '#5856d6',
-                        customClass: {
-                            popup: 'rounded-4 border-0 shadow-lg bg-body text-body'
+                        customClass: { popup: 'rounded-4 border-0 shadow-lg bg-body text-body' }
+                    }).then((result) => {
+                        let url = '', titulo = '', tipo = 'normal';
+
+                        if (result.isConfirmed) {
+                            url = `/cfsistem/app/backend/ventas/ticket_venta.php?id=${res.id_venta}`;
+                            titulo = 'Ticket Térmico';
+                            tipo = 'ticket';
+                        } else if (result.isDenied) {
+                            url = `/cfsistem/app/backend/ventas/ticketFormal.php?id=${res.id_venta}`;
+                            titulo = 'Remisión';
                         }
-                    })
-                        .then((result) => {
-                            let url = '', titulo = '', tipo = 'normal';
 
-                            if (result.isConfirmed) {
-                                url = `/cfsistem/app/backend/ventas/ticket_venta.php?id=${res.id_venta}`;
-                                titulo = 'Ticket Térmico';
-                                tipo = 'ticket';
-                            } else if (result.isDenied) {
-                                url = `/cfsistem/app/backend/ventas/ticketFormal.php?id=${res.id_venta}`;
-                                titulo = 'Remisión';
-                            }
-
-                            if (url !== '') {
-                                VisorCP.abrir(url, titulo, { tipo, alCerrar: () => location.reload() });
-                            } else {
-                                location.reload();
-                            }
-                        });
+                        if (url !== '') {
+                            VisorCP.abrir(url, titulo, { tipo, alCerrar: () => location.reload() });
+                        } else {
+                            location.reload();
+                        }
+                    });
                 } else {
                     Swal.fire({
                         title: 'Error',
                         text: res.message || 'Error desconocido',
                         icon: 'error',
-                        customClass: {
-                            popup: 'rounded-4 bg-body text-body'
-                        }
+                        customClass: { popup: 'rounded-4 bg-body text-body' }
                     });
                     $btnFinalizar.prop('disabled', false);
                 }
-
             } catch (e) {
                 console.error(e);
                 Swal.fire('Error', 'Fallo de conexión con el servidor', 'error');
                 $btnFinalizar.prop('disabled', false);
             }
-        }); // ELIMINAR FILA
+        });
+
+        // =====================================================
+        // ELIMINAR FILA
         // =====================================================
         function quitarFilaEditar(id) {
             $(`#filaEditar-${id}`).remove();
-
             if (!$('#tablaDetalleEditar tbody tr').length) {
                 $('#emptyStateEditar').removeClass('d-none');
             }
-
             calcularTotalSolEditar(null);
         }
 
@@ -1293,9 +1157,7 @@
             $('#txtDiferencia').text(diferencia.toFixed(2));
 
             const elemModal = document.getElementById('modalSaldoFavor');
-            if (elemModal) {
-                new bootstrap.Modal(elemModal).show();
-            }
+            if (elemModal) new bootstrap.Modal(elemModal).show();
         }
 
         $('#btnSaldoFavor').click(async function () {
@@ -1317,43 +1179,29 @@
                 fd.append('diferencia', diferencia);
 
                 const resp = await fetch(
-                    '/cfsistem/app/controllers/editarVentaController.php?action=guardarComoABono', {
-                    method: 'POST',
-                    body: fd
-                });
-
+                    '/cfsistem/app/controllers/editarVentaController.php?action=guardarComoABono',
+                    { method: 'POST', body: fd }
+                );
                 const res = await resp.json();
 
-                if (!res.success && res.status !== 'success') {
-                    throw new Error(res.message);
-                }
+                if (!res.success && res.status !== 'success') throw new Error(res.message);
 
                 await Swal.fire({
                     icon: 'success',
                     title: 'Saldo aplicado',
                     text: res.message || 'El saldo a favor fue registrado correctamente.'
                 });
-
                 window.location.reload();
-
             } catch (e) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Error',
-                    text: e.message
-                });
+                Swal.fire({ icon: 'error', title: 'Error', text: e.message });
             }
         });
 
         async function guardarComoGastoSalidadeDinero() {
             try {
-                const respFolio = await fetch(
-                    '/cfsistem/app/controllers/egresosController.php?action=getSiguienteFolioGasto');
+                const respFolio = await fetch('/cfsistem/app/controllers/egresosController.php?action=getSiguienteFolioGasto');
                 const folioRes = await respFolio.json();
-
-                if (!folioRes.success) {
-                    throw new Error("No fue posible obtener el folio.");
-                }
+                if (!folioRes.success) throw new Error("No fue posible obtener el folio.");
 
                 const folio = folioRes.folio;
                 const id = $('#editar_venta_id').val();
@@ -1373,7 +1221,6 @@
                     method: 'POST',
                     body: fd
                 });
-
                 const res = await resp.json();
 
                 if (res.success || res.status === 'success') {
@@ -1382,137 +1229,69 @@
                 } else {
                     throw new Error(res.message || 'Error al procesar el egreso');
                 }
-
             } catch (e) {
                 Swal.fire('Error', e.message, 'error');
             }
         }
 
         async function cargarPersonalDespacho() {
-
             const alm = $('#almacen_id_editar').val();
-            const rutaControlador =
-                '/cfsistem/app/controllers/cajaRapidaController.php';
-
             const selectC = $('#patio_chofer_id');
-
             const selectT = $('#patio_tripulantes');
-
             if (!selectC.length) return;
 
-            selectC.empty()
-                .append('<option value="">Cargando personal...</option>');
-
+            selectC.empty().append('<option value="">Cargando personal...</option>');
             selectT.empty();
 
             try {
-
                 const response = await fetch(
                     `/cfsistem/app/controllers/cajaRapidaController.php?action=get_recursos_sucursal&almacen_id=${alm}`
                 );
-
                 const res = await response.json();
                 console.log(res);
-                if (res.success && res.choferes) {
 
+                if (res.success && res.choferes) {
                     selectC.empty();
                     selectT.empty();
 
-                    // =====================================================
                     // 🔥 CARGAR PERSONAL
-                    // =====================================================
-
-                    res.choferes.forEach((persona, index) => {
-
-                        const option =
-                            `<option value="${persona.id}">
-                        ${persona.nombre}
-                    </option>`;
-
+                    res.choferes.forEach((persona) => {
+                        const option = `<option value="${persona.id}">${persona.nombre}</option>`;
                         selectC.append(option);
-
                         selectT.append(option);
-
                     });
 
-                    // =====================================================
                     // 🔥 AUTOSELECCIONAR PRIMER CHOFER
-                    // =====================================================
-
                     if (res.choferes.length > 0) {
-
-                        const primerId =
-                            res.choferes[0].id;
-
-                        selectC
-                            .val(primerId)
-                            .trigger('change');
+                        const primerId = res.choferes[0].id;
+                        selectC.val(primerId).trigger('change');
                     }
 
-                    // =====================================================
                     // 🔥 FILTRAR TRIPULANTES
-                    // =====================================================
-
-                    selectC.off('change')
-                        .on('change', function () {
-
-                            const seleccionadoId =
-                                $(this).val();
-
-                            // 🔥 reset
-                            selectT.find('option')
-                                .show()
-                                .prop('disabled', false);
-
-                            if (seleccionadoId) {
-
-                                // 🔥 ocultar encargado
-                                selectT.find(
-                                    `option[value="${seleccionadoId}"]`
-                                )
-                                    .hide()
-                                    .prop('disabled', true);
-
-                                // 🔥 quitar selección si coincide
-                                if (
-                                    selectT.val() == seleccionadoId
-                                ) {
-
-                                    selectT.val(null)
-                                        .trigger('change');
-                                }
-                            }
-
-                        });
+                    selectC.off('change').on('change', function () {
+                        const seleccionadoId = $(this).val();
+                        // 🔥 reset
+                        selectT.find('option').show().prop('disabled', false);
+                        if (seleccionadoId) {
+                            // 🔥 ocultar encargado
+                            selectT.find(`option[value="${seleccionadoId}"]`).hide().prop('disabled', true);
+                            // 🔥 quitar selección si coincide
+                            if (selectT.val() == seleccionadoId) selectT.val(null).trigger('change');
+                        }
+                    });
 
                     // 🔥 ejecutar filtro inicial
                     selectC.trigger('change');
-
-                    console.log(
-                        `Personal cargado para almacén ${alm}`
-                    );
-
+                    console.log(`Personal cargado para almacén ${alm}`);
                 } else {
-
-                    throw new Error(
-                        res.message ||
-                        'No se encontró personal'
-                    );
+                    throw new Error(res.message || 'No se encontró personal');
                 }
-
             } catch (e) {
-
-                console.error(
-                    "Error en cargarPersonalDespacho:",
-                    e
-                );
-
-                selectC.empty()
-                    .append(
-                        '<option value="">Error al cargar personal</option>'
-                    );
+                console.error("Error en cargarPersonalDespacho:", e);
+                selectC.empty().append('<option value="">Error al cargar personal</option>');
             }
         }
+
         function calcularCambio() {
             let metodo = $('#metodo_pago').val();
             // Convertimos ambos valores explícitamente a número
@@ -1525,7 +1304,6 @@
 
             if (metodo === 'Efectivo') {
                 contenedor.classList.remove('d-none');
-
                 // Evaluamos si el efectivo entregado cubre el total
                 const cambio = efectivo - totalVenta;
 
@@ -1533,13 +1311,9 @@
                     // Si no ha ingresado dinero o le falta
                     textoCambio.classList.remove('text-success');
                     textoCambio.classList.add('text-danger');
-
-                    if (efectivo <= 0) {
-                        textoCambio.innerText = `Ingrese el monto a pagar`;
-                    } else {
-                        textoCambio.innerText = `Faltan: $${Math.abs(cambio).toFixed(2)}`;
-                    }
-
+                    textoCambio.innerText = efectivo <= 0
+                        ? `Ingrese el monto a pagar`
+                        : `Faltan: $${Math.abs(cambio).toFixed(2)}`;
                     // Ocultar botón por pago insuficiente
                     boton.addClass('d-none');
                 } else {
@@ -1547,7 +1321,6 @@
                     textoCambio.classList.remove('text-danger');
                     textoCambio.classList.add('text-success');
                     textoCambio.innerText = `Cambio: $${cambio.toFixed(2)}`;
-
                     // Mostrar botón
                     boton.removeClass('d-none');
                 }

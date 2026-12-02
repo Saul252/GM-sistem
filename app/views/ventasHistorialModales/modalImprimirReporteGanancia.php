@@ -230,7 +230,7 @@
     <td class="font-monospace fw-semibold text-center">${numProd}</td>
     <td class="fw-semibold">${prod.nombreProducto}</td>
     <td class="font-monospace no-print-lote">${l.codigo_lote ?? 'SIN LOTE'}</td>
-    <td class="text-end font-monospace">${fmtNumRuta(l.cantidad_salida)}</td>
+    <td class="text-end font-monospace">${fmtNumRuta(fmt.cantidad)}</td>
     <td class="text-center">${fmt.unidad}</td>
     <td class="text-end font-monospace no-print-costos">${fmtMoneda(l.venta_lote)}</td>
     <td class="text-end font-monospace no-print-costos">${fmtMoneda(l.costo_lote)}</td>

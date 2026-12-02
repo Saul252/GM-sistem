@@ -13,7 +13,7 @@
                         <i class="bi bi-printer me-2"></i>IMPRIMIR GASTO CON IVA
                     </button>
                     <button type="button" class="btn btn-outline-secondary btn-sm px-4 rounded-pill"
-                        data-bs-dismiss="modal" onclick="setTimeout(() => location.reload(), 300)">Cerrar</button>
+                        data-bs-dismiss="modal">Cerrar</button>
                 </div>
             </div>
         </div>

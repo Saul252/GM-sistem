@@ -246,6 +246,7 @@
         modalGastoEl.addEventListener('show.bs.modal', function () {
             console.log('🟢 Modal ABIERTO');
             formGasto.reset();
+            resetearBotonGuardarGasto();
             limpiarTabla();
             cargarFolio();
             calcularGasto();
@@ -303,6 +304,13 @@
             });
     }
 
+    function resetearBotonGuardarGasto(textoOriginal = null) {
+        const btn = formGasto?.querySelector('button[type="submit"]');
+        if (!btn) return;
+        btn.disabled = false;
+        btn.innerHTML = textoOriginal || btn.dataset.originalHtml || 'Guardar Gasto';
+    }
+
     function guardarGasto() {
         const inputTotal = document.getElementById('inputTotalGasto');
         const selectCat = document.getElementById('select_categoria_gasto');
@@ -323,7 +331,8 @@
 
         const formData = new FormData(formGasto);
         const btn = formGasto.querySelector('button[type="submit"]');
-        const textoOriginal = btn.innerHTML;
+        const textoOriginal = btn.dataset.originalHtml || btn.innerHTML;
+        btn.dataset.originalHtml = textoOriginal;
 
         btn.disabled = true;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...';
@@ -351,12 +360,12 @@
                         // Mostrar el comprobante del gasto recién creado
                         gastoDetalle_cargarVista('gasto', data.id);
 
-                        // 🔥 Cuando se cierre el modal de detalle, recargar para actualizar la lista
+                        // Cuando se cierre el modal de detalle, recargar para actualizar la lista
                         const modalDetalle = document.getElementById('gastoDetalle_modalPrincipal');
                         if (modalDetalle) {
                             modalDetalle.addEventListener('hidden.bs.modal', () => {
                                 window.location.reload();
-                            }, { once: true });   // once: true → solo se ejecuta 1 vez
+                            }, { once: true });
                         }
                     });
                 } else {
@@ -366,8 +375,9 @@
             .catch(err => {
                 console.error('❌ Error en guardado:', err);
                 mostrarError(err.message);
-                btn.disabled = false;
-                btn.innerHTML = textoOriginal;
+            })
+            .finally(() => {
+                resetearBotonGuardarGasto(textoOriginal);
             });
     }
 
@@ -501,9 +511,7 @@
                 btn.innerHTML = textoOriginal;
             });
     }
-</script>
 
-<script>
     // Evento Delegado para transformar a Mayúsculas entradas de texto y áreas de texto
     document.addEventListener('input', function (e) {
         if (e.target.matches('input[type="text"], textarea')) {
