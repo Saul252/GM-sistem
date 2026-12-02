@@ -729,7 +729,174 @@
                 color: rgba(255, 255, 255, 0.7) !important;
             }
         }
+
+        /* Popup navideño */
+        .swal-navidad {
+            background: linear-gradient(180deg, #0b1d3a 0%, #1b3a6b 100%) !important;
+            border-radius: 20px !important;
+            color: #fff !important;
+            overflow: hidden;
+        }
+
+        .santa-scene {
+            position: relative;
+            width: 100%;
+            height: 130px;
+            overflow: hidden;
+        }
+
+        /* Estrellas */
+        .santa-scene .star {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #fff;
+            border-radius: 50%;
+            animation: twinkle 1.6s infinite ease-in-out;
+        }
+
+        .santa-scene .star:nth-child(1) {
+            top: 12%;
+            left: 10%;
+            animation-delay: 0s;
+        }
+
+        .santa-scene .star:nth-child(2) {
+            top: 25%;
+            left: 35%;
+            animation-delay: .4s;
+        }
+
+        .santa-scene .star:nth-child(3) {
+            top: 8%;
+            left: 60%;
+            animation-delay: .8s;
+        }
+
+        .santa-scene .star:nth-child(4) {
+            top: 30%;
+            left: 85%;
+            animation-delay: .2s;
+        }
+
+        .santa-scene .star:nth-child(5) {
+            top: 70%;
+            left: 20%;
+            animation-delay: 1s;
+        }
+
+        .santa-scene .star:nth-child(6) {
+            top: 80%;
+            left: 75%;
+            animation-delay: .6s;
+        }
+
+        @keyframes twinkle {
+
+            0%,
+            100% {
+                opacity: .2;
+                transform: scale(.8);
+            }
+
+            50% {
+                opacity: 1;
+                transform: scale(1.6);
+            }
+        }
+
+        /* Santa cruzando la pantalla */
+        .santa-fly {
+            position: absolute;
+            top: 15px;
+            left: 0;
+            width: 200px;
+            animation: santa-cross 2.4s ease-in-out forwards;
+        }
+
+        .santa-fly svg {
+            width: 100%;
+            height: auto;
+            animation: santa-bob 0.8s ease-in-out infinite;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .4));
+        }
+
+        @keyframes santa-cross {
+            0% {
+                transform: translateX(-220px) rotate(4deg);
+            }
+
+            100% {
+                transform: translateX(480px) rotate(-3deg);
+            }
+        }
+
+        @keyframes santa-bob {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-8px);
+            }
+        }
+
+        /* Patas del reno */
+        .reno-pata {
+            transform-origin: top center;
+            animation: galope .4s ease-in-out infinite alternate;
+        }
+
+        .reno-pata.b {
+            animation-delay: .2s;
+        }
+
+        @keyframes galope {
+            from {
+                transform: rotate(-18deg);
+            }
+
+            to {
+                transform: rotate(18deg);
+            }
+        }
+
+        /* Texto Bienvenido */
+        .bienvenido-text {
+            font-size: 2rem;
+            font-weight: 800;
+            margin: 5px 0 0;
+            color: #fff;
+            text-shadow: 0 0 12px rgba(255, 215, 0, .8);
+            opacity: 0;
+            animation: pop-in .7s ease-out 1s forwards;
+        }
+
+        .bienvenido-sub {
+            opacity: 0;
+            color: #cfe3ff;
+            animation: pop-in .7s ease-out 1.3s forwards;
+        }
+
+        @keyframes pop-in {
+            0% {
+                opacity: 0;
+                transform: scale(.5) translateY(10px);
+            }
+
+            70% {
+                transform: scale(1.1);
+            }
+
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
     </style>
+
 </head>
 
 <body>
@@ -861,16 +1028,74 @@
                     localStorage.setItem('config_hora_cierre', res.hora_cierre || '18:00');
 
                     Swal.fire({
-                        icon: 'success',
-                        title: '¡Bienvenido!',
-                        text: res.message,
                         showConfirmButton: false,
-                        timer: 1400,
-                        timerProgressBar: true
+                        timer: 3200,
+                        timerProgressBar: true,
+                        customClass: { popup: 'swal-navidad' },
+                        html: `
+            <div class="santa-scene">
+                <span class="star"></span><span class="star"></span>
+                <span class="star"></span><span class="star"></span>
+                <span class="star"></span><span class="star"></span>
+
+                <div class="santa-fly">
+                    <svg viewBox="0 0 220 90" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Reno -->
+                        <g>
+                            <line x1="152" y1="56" x2="98" y2="60" stroke="#d4af37" stroke-width="1.5"/>
+                            <g class="reno-pata" style="transform-origin:155px 60px">
+                                <line x1="155" y1="60" x2="152" y2="76" stroke="#6b4423" stroke-width="3" stroke-linecap="round"/>
+                            </g>
+                            <g class="reno-pata b" style="transform-origin:175px 60px">
+                                <line x1="175" y1="60" x2="178" y2="76" stroke="#6b4423" stroke-width="3" stroke-linecap="round"/>
+                            </g>
+                            <ellipse cx="165" cy="56" rx="17" ry="9" fill="#8b5a2b"/>
+                            <line x1="178" y1="52" x2="186" y2="44" stroke="#8b5a2b" stroke-width="6" stroke-linecap="round"/>
+                            <circle cx="189" cy="43" r="6.5" fill="#8b5a2b"/>
+                            <circle cx="195" cy="45" r="2.8" fill="#ff2d2d"/>
+                            <circle cx="190" cy="41" r="1.2" fill="#fff"/>
+                            <!-- Cuernos -->
+                            <path d="M186 38 q-2 -10 4 -14 M190 31 q-6 -2 -8 -7 M190 31 q4 -3 8 -2"
+                                  stroke="#d9b38c" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        </g>
+
+                        <!-- Trineo -->
+                        <path d="M30 76 h72 q12 0 8 -10" stroke="#d4af37" stroke-width="3" fill="none" stroke-linecap="round"/>
+                        <line x1="45" y1="66" x2="45" y2="76" stroke="#d4af37" stroke-width="2"/>
+                        <line x1="85" y1="66" x2="85" y2="76" stroke="#d4af37" stroke-width="2"/>
+                        <path d="M32 58 h66 q6 0 4 7 q-3 8 -14 8 h-44 q-12 0 -12 -15 z" fill="#c0392b"/>
+                        <path d="M32 58 h66" stroke="#e74c3c" stroke-width="2"/>
+
+                        <!-- Saco de regalos -->
+                        <circle cx="46" cy="50" r="12" fill="#a0522d"/>
+                        <path d="M40 40 q6 -6 12 0" stroke="#7a3e1d" stroke-width="2" fill="none"/>
+                        <circle cx="46" cy="38" r="2.5" fill="#ffd700"/>
+
+                        <!-- Santa -->
+                        <circle cx="75" cy="50" r="11" fill="#e02020"/>
+                        <rect x="64" y="52" width="22" height="3" fill="#222"/>
+                        <circle cx="75" cy="36" r="7" fill="#ffd9b3"/>
+                        <ellipse cx="76" cy="41" rx="6" ry="5" fill="#fff"/>
+                        <circle cx="78" cy="35" r="1" fill="#222"/>
+                        <circle cx="79.5" cy="38" r="1.2" fill="#f08080"/>
+                        <!-- Gorro -->
+                        <path d="M67 33 q6 -16 18 -6 l-3 8 z" fill="#e02020"/>
+                        <rect x="66" y="31" width="18" height="4" rx="2" fill="#fff"/>
+                        <circle cx="87" cy="26" r="3.5" fill="#fff"/>
+                        <!-- Brazo -->
+                        <path d="M82 48 q10 2 14 8" stroke="#e02020" stroke-width="5" fill="none" stroke-linecap="round"/>
+                    </svg>
+                </div>
+            </div>
+
+            <h2 class="bienvenido-text">¡Bienvenido!</h2>
+            <p class="bienvenido-sub">${res.message || ''}</p>
+        `
                     }).then(() => {
                         window.location.href = res.redirect;
                     });
-                } else {
+                }
+                else {
                     Swal.fire({
                         icon: res.status,
                         title: 'Atención',

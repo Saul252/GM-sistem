@@ -79,6 +79,85 @@ session_destroy();
         }
 
         /* ============================================================
+           NAVIDAD: CIELO ESTRELLADO + LLUVIA DE ESTRELLAS
+           ============================================================ */
+        .sky {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        /* Estrellas fijas que parpadean */
+        .twinkle {
+            position: absolute;
+            border-radius: 50%;
+            background: #fff;
+            animation: twinkle 2.4s ease-in-out infinite;
+        }
+
+        @keyframes twinkle {
+
+            0%,
+            100% {
+                opacity: .15;
+                transform: scale(.8);
+            }
+
+            50% {
+                opacity: .9;
+                transform: scale(1.4);
+            }
+        }
+
+        /* Estrellas fugaces */
+        .meteor {
+            position: absolute;
+            width: 120px;
+            height: 2px;
+            border-radius: 2px;
+            background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff);
+            filter: drop-shadow(0 0 6px rgba(255, 230, 150, .9));
+            transform: translate(0, 0) rotate(35deg);
+            opacity: 0;
+            animation: meteor linear infinite;
+        }
+
+        /* Cabeza brillante de la estrella */
+        .meteor::after {
+            content: '';
+            position: absolute;
+            right: -2px;
+            top: -2px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 0 10px 3px rgba(255, 220, 120, .8);
+        }
+
+        @keyframes meteor {
+            0% {
+                opacity: 0;
+                transform: translate(0, 0) rotate(35deg);
+            }
+
+            10% {
+                opacity: 1;
+            }
+
+            80% {
+                opacity: 1;
+            }
+
+            100% {
+                opacity: 0;
+                transform: translate(900px, 630px) rotate(35deg);
+            }
+        }
+
+        /* ============================================================
            ESCENA CENTRAL
            ============================================================ */
         .scene {
@@ -102,6 +181,15 @@ session_destroy();
                 opacity: 1;
                 transform: scale(1);
             }
+        }
+
+        /* ============================================================
+           CONTENEDOR DEL LOGO + MENSAJE
+           ============================================================ */
+        .grid-wrap {
+            position: relative;
+            width: 180px;
+            height: 180px;
         }
 
         /* ============================================================
@@ -210,6 +298,64 @@ session_destroy();
                 opacity: 0;
                 transform: scale(0.2) rotate(-8deg);
                 filter: blur(8px);
+            }
+        }
+
+        /* ============================================================
+           MENSAJE FELIZ NAVIDAD
+           ============================================================ */
+        .navidad {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            white-space: nowrap;
+            opacity: 0;
+            animation: navidadIn 1s cubic-bezier(.34, 1.56, .64, 1) 3s forwards;
+        }
+
+        .navidad-emoji {
+            font-size: 3rem;
+            line-height: 1;
+            margin-bottom: 10px;
+            animation: navidadBounce 1.6s ease-in-out 4s infinite;
+        }
+
+        .navidad-text {
+            font-size: 1.9rem;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            background: linear-gradient(90deg, #ff6b6b, #ffd86b, #6bff9e);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 14px rgba(255, 215, 100, .45));
+        }
+
+        @keyframes navidadIn {
+            0% {
+                opacity: 0;
+                transform: scale(.5) translateY(10px);
+            }
+
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        @keyframes navidadBounce {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-6px);
             }
         }
 
@@ -360,6 +506,11 @@ session_destroy();
            RESPONSIVE
            ============================================================ */
         @media (max-width: 480px) {
+            .grid-wrap {
+                width: 140px;
+                height: 140px;
+            }
+
             .grid {
                 width: 140px;
                 height: 140px;
@@ -372,6 +523,14 @@ session_destroy();
 
             .scene {
                 gap: 34px;
+            }
+
+            .navidad-text {
+                font-size: 1.5rem;
+            }
+
+            .navidad-emoji {
+                font-size: 2.4rem;
             }
         }
 
@@ -392,15 +551,25 @@ session_destroy();
     <!-- Fondo -->
     <div class="bg"></div>
 
+    <!-- Cielo navideño: estrellas + lluvia de estrellas -->
+    <div class="sky" id="sky"></div>
+
     <!-- Escena -->
     <div class="scene">
 
-        <!-- Grid 2x2 tipo "ventanas" -->
-        <div class="grid">
-            <div class="quad"></div>
-            <div class="quad"></div>
-            <div class="quad"></div>
-            <div class="quad"></div>
+        <!-- Grid 2x2 tipo "ventanas" + mensaje navideño -->
+        <div class="grid-wrap">
+            <div class="grid">
+                <div class="quad"></div>
+                <div class="quad"></div>
+                <div class="quad"></div>
+                <div class="quad"></div>
+            </div>
+
+            <div class="navidad">
+                <div class="navidad-emoji">🎄</div>
+                <div class="navidad-text">¡Feliz Navidad!</div>
+            </div>
         </div>
 
         <!-- Texto -->
@@ -430,6 +599,39 @@ session_destroy();
     <div class="curtain"></div>
 
     <script>
+        // Generar cielo: estrellas parpadeantes + estrellas fugaces
+        (function crearCielo() {
+            const sky = document.getElementById('sky');
+            const rand = (min, max) => Math.random() * (max - min) + min;
+
+            // Estrellas fijas
+            for (let i = 0; i < 70; i++) {
+                const s = document.createElement('span');
+                const size = rand(1, 3);
+                s.className = 'twinkle';
+                s.style.cssText = `
+                    width:${size}px; height:${size}px;
+                    top:${rand(0, 100)}%; left:${rand(0, 100)}%;
+                    animation-delay:${rand(0, 3)}s;
+                    animation-duration:${rand(1.6, 3.4)}s;
+                `;
+                sky.appendChild(s);
+            }
+
+            // Lluvia de estrellas fugaces
+            for (let i = 0; i < 18; i++) {
+                const m = document.createElement('span');
+                m.className = 'meteor';
+                m.style.cssText = `
+                    top:${rand(-10, 45)}%;
+                    left:${rand(-10, 80)}%;
+                    animation-duration:${rand(1.4, 2.8)}s;
+                    animation-delay:${rand(0, 5)}s;
+                `;
+                sky.appendChild(m);
+            }
+        })();
+
         // Redirigir tras la animación
         setTimeout(() => {
             window.location.href = 'index.php';
