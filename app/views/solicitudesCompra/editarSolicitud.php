@@ -104,20 +104,21 @@
 
                     <!-- Tabla de Detalle -->
                     <div class="table-responsive border rounded-4">
-                        <table class="table align-middle mb-0" id="edS_tablaDetalle">
-                            <thead>
-                                <tr class="text-body-secondary small uppercase">
-                                    <th class="ps-4" style="width: 45%;">Producto</th>
-                                    <th style="width: 15%;">Cantidad</th>
-                                    <th style="width: 15%;">Presentación</th>
-                                    <th style="width: 15%;">P. Unitario</th>
-                                    <th style="width: 15%;">Precio</th>
-                                    <th style="width: 5%;" class="text-end pe-4"></th>
-                                </tr>
-                            </thead>
-                            <tbody></tbody>
-                        </table>
-
+                        <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                            <table class="table align-middle mb-0" id="edS_tablaDetalle">
+                                <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
+                                    <tr class="text-body-secondary small uppercase">
+                                        <th class="ps-4" style="width: 45%;">Producto</th>
+                                        <th style="width: 15%;">Cantidad</th>
+                                        <th style="width: 15%;">Presentación</th>
+                                        <th style="width: 15%;">P. Unitario</th>
+                                        <th style="width: 15%;">Precio</th>
+                                        <th style="width: 5%;" class="text-end pe-4"></th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
                         <div id="edS_emptyState" class="text-center py-5">
                             <div class="mb-3">
                                 <i class="bi bi-cart-plus opacity-25" style="font-size: 3.5rem;"></i>

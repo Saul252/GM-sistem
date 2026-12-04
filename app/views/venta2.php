@@ -394,9 +394,12 @@
                                             <i class="bi bi-arrow-clockwise me-1" style="font-size:0.65rem;"></i>
                                             Reiniciar
                                         </button>
-                                        <button type="button" class="btn btn-outline-primary rounded-pill"
-                                            onclick="verProductosEnOferta()">
-                                            <i class="fas fa-tags me-1"></i> Ver Ofertas
+                                        <!-- Etiqueta simple -->
+
+
+                                        <!-- Etiquetas múltiples / ofertas -->
+                                        <button type="button" class="btn btn-primary" onclick="verProductosEnOferta()">
+                                            <i class="bi bi-tags me-1"></i> Promo
                                         </button>
 
                                         <div id="costoTotalCompraEditar"
@@ -404,15 +407,8 @@
                                             style="font-size:1.8rem;">
                                             $0.00
                                         </div>
-                                        <button type="button"
-                                            class="btn btn-primary d-flex align-items-center gap-2 px-3 border-0"
-                                            onclick="evaluarOfertasYAbrirCupon()" title="Agregar nuevo vale">
-                                            <i class="bi bi-ticket-perforated"></i>
-                                            <i class="bi bi-plus-lg"></i>
-                                        </button>
-                                        <button type="button" class="btn btn-primary" onclick="abrirModalLeerVale()">
-                                            <i class="bi bi-upc-scan"></i> Consultar Vale
-                                        </button>
+
+
                                     </div>
 
                                     <p class="text-success-50 small mb-3 text-uppercase fw-semibold tracking-wider text-end"
@@ -429,6 +425,11 @@
                                             style="font-size:0.88rem;">
                                             <i class="bi bi-check2-circle me-2" style="font-size:1rem;"></i> Finalizar
                                             Venta
+                                        </button>
+                                        <button type="button"
+                                            class="btn btn-primary d-flex align-items-center gap-2 px-3 border-0"
+                                            onclick="abrirModalLeerVale()">
+                                            <i class="bi bi-upc-scan"></i> ver
                                         </button>
                                     </div>
                                 </div>
@@ -1078,29 +1079,29 @@
                     let htmlExtra = `<p class="mb-2">Folio: <span class="badge bg-body-secondary text-body border">${res.folio || 'N/A'}</span></p>`;
                     if (tieneDeuda) {
                         htmlExtra += `
-                        <div class="alert alert-danger py-1 px-2 border-0 mb-2" style="font-size:0.75rem; border-radius:10px;">
-                            <i class="bi bi-exclamation-circle-fill me-1"></i> Saldo pendiente registrado en cuenta
-                        </div>`;
+                <div class="alert alert-danger py-1 px-2 border-0 mb-2" style="font-size:0.75rem; border-radius:10px;">
+                    <i class="bi bi-exclamation-circle-fill me-1"></i> Saldo pendiente registrado en cuenta
+                </div>`;
                     }
 
                     // Calcular cambio para mostrarlo en el SweetAlert final de éxito si aplica
                     const cambio = montoPagado - totalVenta;
                     let htmlCambio = cambio > 0
                         ? `<div class="alert bg-success-subtle text-success border-0 fw-bold py-2 mb-3" style="border-radius:12px; font-size:1rem;">
-                        Cambio a entregar: $${cambio.toFixed(2)}
-                       </div>`
+                Cambio a entregar: $${cambio.toFixed(2)}
+               </div>`
                         : '';
 
                     Swal.fire({
                         title: esEntregaTotal ? '¡Venta Exitosa!' : 'Entrega Parcial Registrada',
                         html: `
-                        <div class="alert bg-body-tertiary border-0 small text-start py-2 mb-2" style="border-radius:12px;">
-                            ${res.message || 'Operación realizada correctamente.'}
-                        </div>
-                        ${htmlCambio}
-                        ${htmlExtra}
-                        <p class="text-body-secondary small mb-0">¿Deseas imprimir el comprobante?</p>
-                    `,
+                <div class="alert bg-body-tertiary border-0 small text-start py-2 mb-2" style="border-radius:12px;">
+                    ${res.message || 'Operación realizada correctamente.'}
+                </div>
+                ${htmlCambio}
+                ${htmlExtra}
+                <p class="text-body-secondary small mb-0">¿Deseas imprimir el comprobante?</p>
+            `,
                         icon: iconoFinal,
                         showDenyButton: true,
                         showCancelButton: true,
@@ -1110,7 +1111,7 @@
                         confirmButtonColor: '#34c759',
                         denyButtonColor: '#5856d6',
                         customClass: { popup: 'rounded-4 border-0 shadow-lg bg-body text-body' }
-                    }).then((result) => {
+                    }).then(async (result) => {
                         let url = '', titulo = '', tipo = 'normal';
 
                         if (result.isConfirmed) {
@@ -1123,9 +1124,20 @@
                         }
 
                         if (url !== '') {
-                            VisorCP.abrir(url, titulo, { tipo, alCerrar: () => location.reload() });
+                            VisorCP.abrir(url, titulo, {
+                                tipo,
+                                alCerrar: async () => {
+                                    if (typeof abrirModalCrearVale === 'function') {
+                                        await abrirModalCrearVale(res);
+                                    }
+
+                                }
+                            });
                         } else {
-                            location.reload();
+                            if (typeof abrirModalCrearVale === 'function') {
+                                await abrirModalCrearVale(res);
+                            }
+
                         }
                     });
                 } else {
@@ -1143,7 +1155,6 @@
                 $btnFinalizar.prop('disabled', false);
             }
         });
-
         // =====================================================
         // ELIMINAR FILA
         // =====================================================

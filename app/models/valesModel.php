@@ -184,7 +184,50 @@ class ValesModel
             return ['success' => false, 'message' => $e->getMessage()];
         }
     }
+    public function marcarValeUsado(array $data): array
+    {
+        try {
+            $id = intval($data['id'] ?? 0);
+            if ($id <= 0) {
+                throw new Exception("ID inválido.");
+            }
 
+            $usadoPor = intval($data['usado_por'] ?? 0);
+            if ($usadoPor <= 0) {
+                throw new Exception("ID de usuario inválido.");
+            }
+
+            $vale = $this->obtenerVale($id);
+            if (!$vale) {
+                throw new Exception("El vale no existe.");
+            }
+
+            if ($vale['estado'] === 'usado') {
+                throw new Exception("El vale ya está marcado como usado.");
+            }
+
+            if ($vale['estado'] !== 'activo') {
+                throw new Exception("Solo se pueden marcar como usados los vales activos.");
+            }
+
+            $fechaActual = date('Y-m-d H:i:s');
+
+            $sql = "UPDATE vales SET estado = 'usado',  usado_por = ?, updated_at = ? WHERE id = ?";
+            $stmt = $this->db->prepare($sql);
+            if (!$stmt) {
+                throw new Exception("Error al preparar: " . $this->db->error);
+            }
+
+            $stmt->bind_param("isi", $usadoPor, $fechaActual, $id);
+            if (!$stmt->execute()) {
+                throw new Exception("Error al actualizar el estado: " . $stmt->error);
+            }
+
+            return ['success' => true, 'message' => 'Vale marcado como usado correctamente.'];
+        } catch (Exception $e) {
+            return ['success' => false, 'message' => $e->getMessage()];
+        }
+    }
     // =====================================================
     // ELIMINAR (solo si no ha sido usado)
     // =====================================================

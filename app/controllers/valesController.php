@@ -234,7 +234,47 @@ switch ($action) {
         }
 
         exit;
+    case 'marcarValeUsado':
 
+        while (ob_get_level())
+            ob_end_clean();
+
+        header('Content-Type: application/json; charset=utf-8');
+
+        try {
+
+            // Ajusta 'usuario_id' según el nombre exacto de tu variable de sesión (ej. $_SESSION['id'] o $_SESSION['user_id'])
+            $usuarioId = intval($_SESSION['usuario_id'] ?? 0);
+
+            if ($usuarioId <= 0) {
+                throw new Exception("Sesión no válida o expirada.");
+            }
+
+            $data = [
+                'id' => intval($_POST['id'] ?? 0),
+                'usado_por' => $usuarioId
+            ];
+
+            if ($data['id'] <= 0) {
+                throw new Exception("ID de vale inválido.");
+            }
+
+            $resultado = $valesModel->marcarValeUsado($data);
+
+            echo json_encode([
+                'status' => $resultado['success'] ? 'success' : 'error',
+                'message' => $resultado['message']
+            ]);
+
+        } catch (Exception $e) {
+
+            echo json_encode([
+                'status' => 'error',
+                'message' => $e->getMessage()
+            ]);
+        }
+
+        exit;
 
     // ========================================
     // ELIMINAR VALE

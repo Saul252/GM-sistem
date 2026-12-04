@@ -393,45 +393,51 @@
     // RFC automático a partir del nombre (solo si el campo está vacío)
     function obtenerOGenerarRFC() {
         let rfc = $('#rfc').val() ? $('#rfc').val().trim() : '';
-        let nombre = $('#nombre_comercial').val() ? $('#nombre_comercial').val().trim() : '';
 
-        // Si el RFC tiene valor, lo limpiamos a mayúsculas y lo regresamos
+        // Si el RFC ya tiene valor, se normaliza a mayúsculas y se devuelve
         if (rfc !== '') {
             return rfc.toUpperCase();
         }
 
-        // Si el RFC está vacío, lo generamos a partir del nombre comercial
-        let limpio = nombre
-            .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "") // quita acentos
-            .toUpperCase()
-            .replace(/[^A-Z\s]/g, "");     // solo letras y espacios
+        // 35 caracteres: letras A-Z sin 'X' (25) + números 0-9 (10)
+        const pool = "ABCDEFGHIJKLMNOPQRSTUVWYZ0123456789";
+        const len = pool.length;
 
-        let letras = limpio.replace(/\s+/g, '');
+        const ahora = new Date();
+        const partesFecha = [
+            ahora.getFullYear(),
+            ahora.getMonth() + 1,
+            ahora.getDate(),
+            ahora.getHours(),
+            ahora.getMinutes(),
+            ahora.getSeconds(),
+            ahora.getMilliseconds()
+        ];
 
-        // 5 letras del nombre comercial (rellenando con 'X' si falta)
-        let prefijo = '';
-        if (letras.length >= 5) {
-            prefijo = letras.substring(0, 5);
-        } else if (letras.length > 0) {
-            prefijo = letras.padEnd(5, 'X');
-        } else {
-            prefijo = 'XAXXX';
+        // Semilla base combinando timestamp y componentes de fecha/hora
+        let semilla = (Date.now() ^ partesFecha.reduce((acc, val, idx) => acc + ((val * (idx + 31)) >>> 0), 0)) >>> 0;
+
+        // Buffer criptográfico si el navegador lo soporta
+        const randomBytes = (typeof window !== 'undefined' && window.crypto && window.crypto.getRandomValues)
+            ? window.crypto.getRandomValues(new Uint32Array(12))
+            : null;
+
+        let cuerpoAleatorio = '';
+
+        for (let i = 0; i < 12; i++) {
+            const factorFecha = partesFecha[i % partesFecha.length];
+            const entropiaByte = randomBytes ? randomBytes[i] : Math.floor(Math.random() * 0xffffffff);
+
+            // Mezcla iterativa con la fecha/hora y el índice de posición
+            semilla = (Math.imul(semilla ^ entropiaByte ^ (factorFecha * (i + 7)), 1664525) + 1013904223 + i + factorFecha) >>> 0;
+
+            // Desplazamiento adicional usando milisegundos y posición actual
+            const indice = (semilla + (ahora.getMilliseconds() * (i + 1)) + (factorFecha * 13)) % len;
+            cuerpoAleatorio += pool.charAt(indice);
         }
 
-        // Fecha en formato AÑO + DÍA + MES (YYDDMM) -> 6 caracteres
-        const ahora = new Date();
-        const yy = String(ahora.getFullYear()).slice(-2);
-        const dd = String(ahora.getDate()).padStart(2, '0');
-        const mm = String(ahora.getMonth() + 1).padStart(2, '0');
-        const fechaADM = yy + dd + mm;
-
-        // 1 letra extra al final -> 1 carácter
-        const alfabeto = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        const letraExtra = alfabeto.charAt(Math.floor(Math.random() * alfabeto.length));
-
-        // Total: 5 (letras) + 6 (YYDDMM) + 1 (letra) = 12 caracteres
-        let rfcGenerado = prefijo + fechaADM + letraExtra;
+        // 12 caracteres combinados + 1 'X' al final = 13 caracteres
+        const rfcGenerado = cuerpoAleatorio + 'X';
 
         $('#rfc').val(rfcGenerado);
         return rfcGenerado;

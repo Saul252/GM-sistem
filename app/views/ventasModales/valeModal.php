@@ -245,9 +245,7 @@
 </div>
 
 <!-- Botón que abre el modal -->
-<button type="button" class="btn btn-success" onclick="abrirModalCrearVale()">
-    <i class="bi bi-ticket-perforated"></i> Crear Vale
-</button>
+
 
 <script>
     // =====================================================
@@ -294,7 +292,11 @@
      * @param {number|null} monto        Importe fijo del vale en pesos (ej. 500 → vale de $500).
      * @param {string|null} observacion  Texto descriptivo opcional para el campo de observaciones.
      */
-    function abrirModalCrearVale(monto = null, observacion = null) {
+    function abrirModalCrearVale() {
+        let observacion = '';
+        const textoLimpio = $("#costoTotalCompraEditar").text().replace(/[^0-9.-]+/g, "");
+        const monto = parseFloat(textoLimpio) || 0;
+        const codigo = document.getElementById('vale_codigo').value.trim();
         document.getElementById('vale_codigo').value = generarCodigoVale();
 
         // Observación (si no viene, limpia el campo)
@@ -405,6 +407,15 @@
         const fmtFecha = d => d
             ? d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: '2-digit' })
             : 'Sin límite';
+        const fmtFechaHora = d => d
+            ? d.toLocaleString('es-MX', {
+                day: '2-digit',
+                month: '2-digit',
+                year: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            })
+            : 'Sin límite';
 
         const codigo = datos.codigo || '';
         const codigoJS = JSON.stringify(codigo);
@@ -414,7 +425,7 @@
         const iframe = document.createElement('iframe');
         iframe.id = 'vale-iframe-print';
         iframe.style.cssText =
-            'position:fixed; left:-9999px; top:-9999px; width:58mm; height:90mm; border:0; opacity:0; pointer-events:none;';
+            'position:fixed; left:-9999px; top:-9999px; width:80mm; height:130mm; border:0; opacity:0; pointer-events:none;';
         document.body.appendChild(iframe);
 
         const doc = iframe.contentWindow.document;
@@ -423,50 +434,168 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Vale</title>
+<title>Vale de Descuento</title>
 <style>
-    @page { size: 58mm auto; margin: 0; }
+    @page { size: auto; margin: 0; }
     * { box-sizing: border-box; }
     html, body {
-        margin: 0; padding: 0;
-        width: 58mm;
-        background: #fff;
+        margin: 0 auto;
+        padding: 0;
+        width: 100%;
+        background: #ffffff00;
         font-family: 'Courier New', monospace;
         color: #000;
+    }
+    .page-wrap {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        padding: 2mm 0;
+    }
+    .ticket {
+        width: 72mm;
+        max-width: 100%;
+        margin: 0 auto;
+        padding: 2mm 2mm;
+        font-size: 10px;
+        line-height: 1.3;
         text-align: center;
     }
-    body { padding: 2mm 3mm; font-size: 9px; line-height: 1.25; }
-    .titulo { font-size: 11px; font-weight: bold; letter-spacing: 1px; }
-    .sub { font-size: 8px; }
-    .monto { font-size: 20px; font-weight: bold; margin: 1mm 0; }
-    .codigo-texto {
-        font-size: 9px; font-weight: bold;
-        letter-spacing: .5px; word-break: break-all;
-        margin: 1mm 0;
+    .titulo {
+        font-size: 13px;
+        font-weight: bold;
+        letter-spacing: 1px;
     }
-    .barcode svg { width: 100%; height: 10mm; display: block; }
-    #qr { display: flex; justify-content: center; margin: 1.5mm 0; }
-    #qr img, #qr canvas { width: 18mm !important; height: 18mm !important; }
-    .separator { border-top: 1px dashed #000; margin: 1.5mm 0; }
-    .small { font-size: 7.5px; line-height: 1.3; }
+    .sub {
+        font-size: 9.5px;
+        font-weight: bold;
+        margin-top: 0.5mm;
+    }
+    .monto {
+        font-size: 24px;
+        font-weight: bold;
+        margin: 1.5mm 0;
+    }
+    .codigo-texto {
+        font-size: 10.5px;
+        font-weight: bold;
+        letter-spacing: .6px;
+        word-break: break-all;
+        margin: 1mm 0 2mm;
+    }
+    .barcode {
+        display: flex;
+        justify-content: center;
+        margin: 1mm auto 2mm;
+    }
+    .barcode svg {
+        width: 66mm;
+        max-width: 100%;
+        height: 12mm;
+        display: block;
+    }
+    #qr {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin: 2mm auto;
+    }
+    #qr img, #qr canvas {
+        width: 22mm !important;
+        height: 22mm !important;
+        margin: 0 auto;
+    }
+    .separator {
+        border-top: 1px dashed #000;
+        margin: 2mm 0;
+    }
+    .control-box {
+        font-size: 8.5px;
+        line-height: 1.35;
+        text-align: center;
+    }
+    .control-row {
+        margin: 0.6mm 0;
+    }
+    .terms-box {
+        font-size: 8px;
+        line-height: 1.32;
+        text-align: center;
+    }
+    .terms-title {
+        font-size: 9px;
+        font-weight: bold;
+        text-transform: uppercase;
+        margin-bottom: 1mm;
+    }
+    .terms-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+    .terms-list li {
+        margin-bottom: 1mm;
+    }
+    @media print {
+        html, body {
+            width: 100%;
+            margin: 0 auto !important;
+        }
+        .page-wrap {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+        .ticket {
+            width: 72mm;
+            margin: 0 auto !important;
+        }
+    }
 </style>
 </head>
 <body>
-    <div class="titulo">VALE DE DESCUENTO</div>
-    <div class="sub">CF Sistemas</div>
-    <div class="separator"></div>
+    <div class="page-wrap">
+        <div class="ticket">
+            <div class="titulo">VALE DE DESCUENTO</div>
+            <div class="sub">BODEGA FORTALEZA</div>
+              <img src="/cfsistem/public/assets/logo.ico" style="
+                        position: fixed;
+                        top: 19.5%;
+                        left: 50%;
+                        transform: translate(-50%, -50%);
+                        width: 180px;
+                        opacity: 0.08;
+                        z-index: -1;
+                    ">
+            <div class="separator"></div>
 
-    <div class="monto">${esc(fmtMoney(datos.monto))}</div>
-    <div class="codigo-texto">${esc(codigo)}</div>
+            <div class="monto">${esc(fmtMoney(datos.monto))}</div>
+            <div class="codigo-texto">${esc(codigo)}</div>
 
-    <div class="barcode"><svg id="barcode"></svg></div>
-    <div id="qr"></div>
+            <div class="barcode"><svg id="barcode"></svg></div>
+          
 
-    <div class="separator"></div>
-    <div class="small">
-        Emitido: ${esc(fmtFecha(datos.emitido))} · Vence: ${esc(fmtFecha(datos.expira))}<br>
-        ${datos.obs ? esc(datos.obs) + '<br>' : ''}
-        Presenta este vale en tu próxima compra.
+            <div class="separator"></div>
+
+            <div class="control-box">
+                <div class="control-row"><strong>Emisión:</strong> ${esc(fmtFechaHora(datos.emitido))}</div>
+                <div class="control-row"><strong>Vigencia:</strong> ${esc(fmtFecha(datos.emitido))} al ${esc(fmtFecha(datos.expira))}</div>
+               
+               
+            </div>
+
+            <div class="separator"></div>
+
+            <div class="terms-box">
+                <div class="terms-title">Términos y condiciones</div>
+                <ul class="terms-list">
+                    <li>Presenta este vale en tu próxima compra dentro del periodo de vigencia indicado.</li>
+                    <li>Es personal e intransferible (único por cliente); no puede cederse ni compartirse con terceros.</li>
+                    <li>El monto aplicable es válido en una sola exhibición por una única vez y no podrá volverse a utilizar.</li>
+                    <li>Sujeto a validación de código en sistema; no canjeable por efectivo ni acumulable con otros vales.</li>
+                </ul>
+            </div>
+        </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"><\/script>
@@ -477,8 +606,8 @@
                 if (typeof JsBarcode !== 'undefined') {
                     JsBarcode('#barcode', ${codigoJS}, {
                         format: 'CODE128',
-                        width: 1,
-                        height: 35,
+                        width: 1.2,
+                        height: 42,
                         displayValue: false,
                         margin: 0
                     });
@@ -486,8 +615,8 @@
                 if (typeof QRCode !== 'undefined') {
                     new QRCode(document.getElementById('qr'), {
                         text: ${codigoJS},
-                        width: 70,
-                        height: 70,
+                        width: 84,
+                        height: 84,
                         correctLevel: QRCode.CorrectLevel.M
                     });
                 }
@@ -520,7 +649,6 @@
             }
         }, 100);
     }
-
     /**
      * Analiza las filas de #tablaDetalleEditar y consulta las ofertas.
      * Por cada producto con oferta, si (cantidad * equivalencia) >= oferta.cantidad:
@@ -528,12 +656,17 @@
      * donde oferta.descuento es un IMPORTE FIJO EN PESOS (ej. $100 por cada 100 piezas).
      * Los montos de todos los productos participantes se SUMAN y ese total
      * es el importe del vale (ej. 5000 piezas, $100 por cada 100 → vale de $500).
+     *
+     * SI AL MENOS 1 PRODUCTO CALIFICA → abre el modal con el monto calculado.
+     * SI NINGÚN PRODUCTO CALIFICA → NO abre el modal y recarga la página.
      */
     async function evaluarOfertasYAbrirCupon() {
         const filas = $('#tablaDetalleEditar tbody tr');
+        const recargar = () => window.location.reload();
 
         if (!filas.length) {
-            return Swal.fire('Aviso', 'No hay productos en el detalle para evaluar ofertas.', 'info');
+            return Swal.fire('Aviso', 'No hay productos en el detalle para evaluar ofertas.', 'info')
+                .then(recargar);
         }
 
         // 1. Recorrer productos y calcular cantidad * equivalencia
@@ -565,7 +698,8 @@
         });
 
         if (!itemsDetalle.length) {
-            return Swal.fire('Aviso', 'No se detectaron productos válidos en la tabla.', 'warning');
+            return Swal.fire('Aviso', 'No se detectaron productos válidos en la tabla.', 'warning')
+                .then(recargar);
         }
 
         try {
@@ -575,7 +709,8 @@
             const ofertas = (res.success && Array.isArray(res.data)) ? res.data : [];
 
             if (!ofertas.length) {
-                return Swal.fire('Sin ofertas', 'No hay ofertas registradas actualmente.', 'info');
+                return Swal.fire('Sin ofertas', 'No hay ofertas registradas actualmente.', 'info')
+                    .then(recargar);
             }
 
             // 3. Línea por línea: calcular el monto en pesos y acumularlo
@@ -615,12 +750,13 @@
                 }
             });
 
+            // ⚠️ Validación clave: si NINGÚN producto calificó, NO abrir modal y recargar
             if (!participantes.length) {
                 return Swal.fire(
                     'Sin oferta aplicable',
                     'Ningún producto cumple con la cantidad mínima de una oferta.',
                     'info'
-                );
+                ).then(recargar);
             }
 
             montoTotal = Math.round(montoTotal * 100) / 100;
@@ -632,11 +768,35 @@
 
             const observacion = `Vale por ofertas $${montoTotal.toFixed(2)} → ${detalleObs}`;
 
-            // 5. Abrir el modal con el importe fijo del vale
+            // 5. Abrir el modal con el importe fijo del vale (solo si hay al menos 1 participante)
             abrirModalCrearVale(montoTotal, observacion);
         } catch (err) {
             console.error('Error al evaluar ofertas:', err);
-            Swal.fire('Error', 'No se pudieron consultar las ofertas para validar el cupón.', 'error');
+            Swal.fire('Error', 'No se pudieron consultar las ofertas para validar el cupón.', 'error')
+                .then(recargar);
         }
     }
+
+    // =====================================================
+    // Recargar la página al cerrar el modal del vale
+    // (cubre: guardado+impresión, cancelar o botón X)
+    // =====================================================
+    (function bindRecargarAlCerrarVale() {
+        const bind = function () {
+            const modalEl = document.getElementById('modalCrearVale');
+            if (!modalEl) return;
+            let yaProgramado = false;
+            modalEl.addEventListener('hidden.bs.modal', function () {
+                if (yaProgramado) return;
+                yaProgramado = true;
+                // Delay para no interrumpir la impresión si aplica
+                setTimeout(function () { window.location.reload(); }, 100);
+            });
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bind);
+        } else {
+            bind();
+        }
+    })();
 </script>

@@ -88,7 +88,6 @@
         opacity: .85;
     }
 </style>
-
 <div class="modal fade" id="modalLeerVale" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -116,12 +115,16 @@
                     <button class="btn btn-primary" type="button" id="leerVale_btnBuscar">
                         <i class="bi bi-search"></i>
                     </button>
+                    <div id="contendedor">
+
+                    </div>
                 </div>
 
                 <div id="leerVale_resultado" class="vale-resultado">
                     <i class="bi bi-ticket-perforated fs-1 text-body-tertiary"></i>
                     <span class="text-body-secondary mt-2">Esperando lectura del vale…</span>
                 </div>
+
             </div>
 
             <div class="modal-footer bg-body-tertiary">
@@ -131,17 +134,13 @@
     </div>
 </div>
 
-<!-- Botón que abre el modal -->
-<button type="button" class="btn btn-primary" onclick="abrirModalLeerVale()">
-    <i class="bi bi-upc-scan"></i> Consultar Vale
-</button>
-
 <script>
     (function () {
         'use strict';
 
         const URL_VALES = '/cfsistem/app/controllers/valesController.php';
         const g = (id) => document.getElementById(id);
+        const $contenedor = $('#contendedor');
 
         const modalEl = g('modalLeerVale');
         const inputEl = g('leerVale_codigo');
@@ -190,10 +189,97 @@
             resultadoEl.innerHTML = html;
         }
 
+        function limpiarBotonUsar() {
+            if ($contenedor.length) {
+                $contenedor.empty();
+            }
+        }
+
+        function inyectarBotonUsar(idVale) {
+            const id = parseInt(idVale, 10) || 0;
+            if (!$contenedor.length || id <= 0) {
+                limpiarBotonUsar();
+                return;
+            }
+
+            const $boton = $('<button>', {
+                type: 'button',
+                class: 'btn btn-success',
+                'data-id': id,
+                html: '<i class="bi bi-check2-circle me-1"></i> Marcar como usado'
+            }).on('click', function () {
+                const idActual = $(this).attr('data-id');
+                marcarValeUsado(idActual);
+            });
+
+            $contenedor.html($boton);
+        }
+
         function resetResultado() {
+            limpiarBotonUsar();
             pintar('', `
                 <i class="bi bi-ticket-perforated fs-1 text-body-tertiary"></i>
                 <span class="text-body-secondary mt-2">Esperando lectura del vale…</span>`);
+        }
+
+        // -------- Marcar vale como usado --------
+        let usandoVale = false;
+
+        async function marcarValeUsado(idVale) {
+            const id = parseInt(idVale, 10) || 0;
+            if (id <= 0 || usandoVale) return;
+
+            usandoVale = true;
+            btnBuscar.disabled = true;
+            limpiarBotonUsar();
+
+            pintar('', `
+                <div class="spinner-border text-primary" role="status"></div>
+                <span class="text-body-secondary mt-2">Marcando vale como usado…</span>`);
+
+            try {
+                const formData = new URLSearchParams();
+                formData.append('action', 'marcarValeUsado');
+                formData.append('id', String(id));
+
+                const resp = await fetch(`${URL_VALES}?action=marcarValeUsado`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                    },
+                    body: formData.toString()
+                });
+
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const res = await resp.json();
+
+                const ok = res.status === 'success' || res.success === true || res.status === true;
+
+                if (!ok) {
+                    pintar('warn', `
+                        <i class="bi bi-exclamation-triangle-fill fs-1"></i>
+                        <div class="fw-bold mt-2">No se pudo usar el vale</div>
+                        <small class="mt-1">${esc(res.message || 'Verifica el estado del vale e inténtalo de nuevo.')}</small>`);
+                    return;
+                }
+
+                pintar('ok', `
+                    <i class="bi bi-check-circle-fill fs-2"></i>
+                    <div class="small fw-bold" style="letter-spacing:.15em;">USADO</div>
+                    <div class="fw-bold mt-2">Vale marcado como usado</div>
+                    <small class="mt-1">${esc(res.message || 'Registro actualizado correctamente.')}</small>`);
+            } catch (err) {
+                console.error('Error al marcar vale como usado:', err);
+                pintar('err', `
+                    <i class="bi bi-wifi-off fs-1"></i>
+                    <div class="fw-bold mt-2">Error al actualizar el vale</div>
+                    <small class="mt-1">Fallo de comunicación con el servidor.</small>`);
+            } finally {
+                usandoVale = false;
+                btnBuscar.disabled = false;
+                inputEl.value = '';
+                inputEl.focus();
+            }
         }
 
         // -------- Buscar vale --------
@@ -205,6 +291,8 @@
 
             buscando = true;
             btnBuscar.disabled = true;
+            limpiarBotonUsar();
+
             pintar('', `
                 <div class="spinner-border text-primary" role="status"></div>
                 <span class="text-body-secondary mt-2">Consultando vale…</span>`);
@@ -245,6 +333,10 @@
                     <div class="rv-codigo">${esc(vale.codigo_cupon || codigo)}</div>
                     <small class="mt-2">Vence: ${fmtFecha(vale.fecha_expiracion)}</small>
                     ${vale.observaciones ? `<small class="mt-1 opacity-75">${esc(vale.observaciones)}</small>` : ''}`);
+
+                if (activo && vale.id) {
+                    inyectarBotonUsar(vale.id);
+                }
             } catch (err) {
                 console.error('Error al consultar vale:', err);
                 pintar('err', `
@@ -254,7 +346,6 @@
             } finally {
                 buscando = false;
                 btnBuscar.disabled = false;
-                // Listo para el siguiente escaneo
                 inputEl.value = '';
                 inputEl.focus();
             }
