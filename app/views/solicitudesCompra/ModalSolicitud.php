@@ -143,15 +143,15 @@
                     </div>
 
                     <!-- Tabla de Detalle -->
-                    <div class="table-responsive border rounded-4 ">
-                        <table class="table align-middle mb-0" id="tablaDetalle">
-                            <thead class="">
-                                <tr class="text-body-secondary small uppercase">
-                                    <th class="ps-4" style="width: 45%;">Producto</th>
-                                    <th style="width: 20%;">Cantidad</th>
-                                    <th style="width: 25%;">Presentación / Unidad</th>
-                                    <th style="width: 25%;">PrecioUnitario</th>
-                                    <th style="width: 50%;">Precio</th>
+                    <div class="table-responsive tabla-scroll-detalle border rounded-4" style="max-height: 200px;">
+                        <table class="table table-hover align-middle mb-0" id="tablaDetalle">
+                            <thead class="sticky-top">
+                                <tr class="text-body-secondary small text-uppercase">
+                                    <th class="ps-4" style="width: 35%;">Producto</th>
+                                    <th style="width: 15%;">Cantidad</th>
+                                    <th style="width: 20%;">Presentación / Unidad</th>
+                                    <th class="text-end" style="width: 10%;">P. Unitario</th>
+                                    <th class="text-end" style="width: 10%;">Precio</th>
                                     <th style="width: 10%;" class="text-end pe-4">Acción</th>
                                 </tr>
                             </thead>
@@ -159,15 +159,15 @@
                             </tbody>
                         </table>
 
-                        <div id="emptyState" class="text-center py-5 ">
+                        <div id="emptyState" class="text-center py-5">
                             <div class="mb-3">
                                 <i class="bi bi-cart-plus opacity-25" style="font-size: 3.5rem;"></i>
                             </div>
-                            <p class="fw-medium">La lista está vacía</p>
-                            <small>Utiliza el buscador de arriba para añadir artículos</small>
+                            <p class="fw-medium mb-1">La lista está vacía</p>
+                            <small class="text-body-secondary">Utiliza el buscador de arriba para añadir
+                                artículos</small>
                         </div>
                     </div>
-
                     <!-- Resumen del Total -->
                     <div class="d-flex justify-content-end align-items-center mt-4">
                         <div class="bg-dark bg-gradient text-white p-3 rounded-4 shadow-sm text-end px-4 min-w-200">
@@ -460,93 +460,110 @@
         $('#buscadorProductos').trigger('change.select2');
     }
 
+    /**
+  * Maneja la selección de un producto en Select2 para agregarlo a la tabla de detalle.
+  * Si el producto ya existe en la tabla, muestra un aviso y limpia la selección.
+  * Al agregar una nueva fila, oculta el estado vacío y desplaza el scroll hasta el final.
+  */
     $('#buscadorProductos').on('select2:select', function (e) {
+        // Obtener data-* del <option> seleccionado y el ID del producto
         const d = e.params.data.element.dataset;
         const id = $(this).val();
 
+        // Evitar filas duplicadas para el mismo producto
         if ($(`#fila-${id}`).length) {
             Swal.fire('Aviso', 'El producto ya está en la lista', 'info');
+            $(this).val(null).trigger('change'); // Limpiar selección en Select2
             return;
         }
 
+        // Ocultar mensaje de lista vacía al tener al menos un producto
         $('#emptyState').addClass('d-none');
 
+        // Insertar nueva fila en el cuerpo de la tabla con cantidad, unidad y precios
         $('#tablaDetalle tbody').append(`
-            <tr id="fila-${id}">
-                <td class="ps-4">
-                    <b>${d.nombre}</b><br>
-                    <small class="text-body-secondary">${d.sku}</small>
-                </td>
-                <td>
-                    <input 
-                        type="number"
-                        name="items[${id}][cant]"
-                        class="form-control cantidad"
-                        step="0.000001"
-                        value="1"
-                        min="0.000001"
-                        required
-                        oninput="calcularTotalSol(this)"
-                    >
-                </td>
-                <td>
-                    <select 
-                        name="items[${id}][unidad]" 
-                        class="form-select unidad-select"
-                        onchange="calcularTotalSol(this)"
-                    >
-                        <option value="1">
-                            (${d.ur})
-                        </option>
-                    </select>
-                </td>
-               <!-- PRECIO UNITARIO -->
-<td>
-    <input 
-        type="number"
-        lang="en-US"
-        name="items[${id}][precioUnitario]"
-        class="form-control precio-unitario"
-        step="0.0001"
-        min="0"
-        placeholder="0.00"
-        required
-        onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductos').select2('open'); }"
-        oninput="calcularTotalSol(this, 'unitario')"
-    >
-</td>
+        <tr id="fila-${id}">
+            <td class="ps-4">
+                <b>${d.nombre}</b><br>
+                <small class="text-body-secondary">${d.sku}</small>
+            </td>
+            <td>
+                <input 
+                    type="number"
+                    name="items[${id}][cant]"
+                    class="form-control cantidad"
+                    step="0.000001"
+                    value="1"
+                    min="0.000001"
+                    required
+                    oninput="calcularTotalSol(this)"
+                >
+            </td>
+            <td>
+                <select 
+                    name="items[${id}][unidad]" 
+                    class="form-select unidad-select"
+                    onchange="calcularTotalSol(this)"
+                >
+                    <option value="1">
+                        (${d.ur})
+                    </option>
+                </select>
+            </td>
+            <!-- PRECIO UNITARIO: al pulsar Enter reabre el buscador de productos -->
+            <td>
+                <input 
+                    type="number"
+                    lang="en-US"
+                    name="items[${id}][precioUnitario]"
+                    class="form-control precio-unitario"
+                    step="0.0001"
+                    min="0"
+                    placeholder="0.00"
+                    required
+                    onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductos').select2('open'); }"
+                    oninput="calcularTotalSol(this, 'unitario')"
+                >
+            </td>
+            <!-- PRECIO TOTAL: recalcula el unitario y permite regresar al buscador con Enter -->
+            <td style="min-width:160px;">
+                <input 
+                    type="number"
+                    lang="en-US"
+                    name="items[${id}][precio]"
+                    class="form-control precio-total fw-bold text-success"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductos').select2('open'); }"
+                    oninput="calcularTotalSol(this, 'total')"
+                    style="font-size:1.1rem;height:45px;min-width:140px;"
+                >
+            </td>
+            <td>
+                <button 
+                    type="button"
+                    class="btn btn-link text-danger"
+                    onclick="quitarFila(${id})"
+                >
+                    <i class="bi bi-trash"></i>
+                </button>
+            </td>
+        </tr>
+    `);
 
-<!-- PRECIO TOTAL -->
-<td style="min-width:160px;">
-    <input 
-        type="number"
-        lang="en-US"
-        name="items[${id}][precio]"
-        class="form-control precio-total fw-bold text-success"
-        step="0.01"
-        min="0"
-        placeholder="0.00"
-        onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductos').select2('open'); }"
-        oninput="calcularTotalSol(this, 'total')"
-        style="font-size:1.1rem;height:45px;min-width:140px;"
-    >
-</td>
-                <td>
-                    <button 
-                        type="button"
-                        class="btn btn-link text-danger"
-                        onclick="quitarFila(${id})"
-                    >
-                        <i class="bi bi-trash"></i>
-                    </button>
-                </td>
-            </tr>
-        `);
+        // Localizar el contenedor scrollable de la tabla y bajar hasta la última fila
+        const $contenedor = $('#tablaDetalle').closest('.tabla-scroll-detalle, .table-responsive');
+        if ($contenedor.length) {
+            // requestAnimationFrame asegura que el DOM ya renderizó la nueva fila
+            requestAnimationFrame(() => {
+                $contenedor.scrollTop($contenedor[0].scrollHeight);
+            });
+        }
 
+        // Resetear el valor de Select2 para dejarlo listo para la siguiente búsqueda
         $(this).val(null).trigger('change');
-    });
-
-    // =====================================================
+    });// =====================================================
     // GUARDAR SOLICITUD
     // =====================================================
     $('#formSolicitud').on('submit', async function (e) {

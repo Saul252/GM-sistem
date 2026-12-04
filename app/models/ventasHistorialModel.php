@@ -626,62 +626,49 @@ ORDER BY v.fecha DESC";
         $id = intval($id);
 
         // 1. Info de la venta (Cabecera)
-        $sqlI = "SELECT v.*, c.nombre_comercial, a.nombre as almacen ,u.nombre as vendedor,
-                (SELECT IFNULL(SUM(monto), 0) FROM historial_pagos WHERE venta_id = v.id) as total_pagado 
-             FROM ventas v 
-             join usuarios u on u.id=v.vendedor_id
-             JOIN clientes c ON v.id_cliente = c.id 
-             JOIN almacenes a ON v.almacen_id = a.id 
-             
-             WHERE v.id = $id";
+        $sqlI = "SELECT v.*, c.nombre_comercial, a.nombre as almacen, u.nombre as vendedor,
+            (SELECT IFNULL(SUM(monto), 0) FROM historial_pagos WHERE venta_id = v.id) as total_pagado 
+         FROM ventas v 
+         JOIN usuarios u ON u.id = v.vendedor_id
+         JOIN clientes c ON v.id_cliente = c.id 
+         JOIN almacenes a ON v.almacen_id = a.id 
+         WHERE v.id = $id";
         $info = $this->db->query($sqlI)->fetch_assoc();
 
-
-        // 2. Productos con FACTOR DE CONVERSIÓN (Esta estaba bien)
+        // 2. Productos con FACTOR DE CONVERSIÓN
         $prods = [];
         $sqlP = "SELECT 
-    dv.*, dv.id as dvid, 
-    odma.*,
-    p.nombre AS producto, 
-    p.sku,
-    COALESCE(i.stock,0) AS disponible,
-
-    p.unidad_medida,
-    p.unidad_reporte,
-    p.factor_conversion
-
-FROM detalle_venta dv
-
-INNER JOIN ventas v
-    ON v.id = dv.venta_id
-join opciones_de_medida_adicional odma on odma.id= dv.unidadMedida
-
-INNER JOIN productos p
-    ON p.id = dv.producto_id
-
-LEFT JOIN inventario i
-    ON i.producto_id = dv.producto_id
-    AND i.almacen_id = v.almacen_id
-
-WHERE dv.venta_id = $id";
+        dv.*, dv.id as dvid, 
+        odma.*,
+        p.nombre AS producto, 
+        p.sku,
+        COALESCE(i.stock, 0) AS disponible,
+        p.unidad_medida,
+        p.unidad_reporte,
+        p.factor_conversion
+    FROM detalle_venta dv
+    INNER JOIN ventas v ON v.id = dv.venta_id
+    JOIN opciones_de_medida_adicional odma ON odma.id = dv.unidadMedida
+    INNER JOIN productos p ON p.id = dv.producto_id
+    LEFT JOIN inventario i ON i.producto_id = dv.producto_id AND i.almacen_id = v.almacen_id
+    WHERE dv.venta_id = $id";
         $resP = $this->db->query($sqlP);
         while ($p = $resP->fetch_assoc()) {
             $prods[] = $p;
         }
 
-        // 3. Historial de entregas (AQUÍ AGREGAMOS LAS COLUMNAS QUE FALTABAN)
+        // 3. Historial de entregas
         $historialEntregas = [];
         $sqlH = "SELECT ev.fecha, p.nombre as producto, de.cantidad, u.nombre as usuario_nombre,
-                    p.unidad_medida, p.unidad_reporte, p.factor_conversion,odma.* 
-             FROM entregas_venta ev 
-             JOIN detalle_entrega de ON ev.id = de.entrega_id 
-             JOIN detalle_venta dv ON de.detalle_venta_id = dv.id 
-
-join opciones_de_medida_adicional odma on odma.id= dv.unidadMedida
-
-             JOIN productos p ON dv.producto_id = p.id 
-             JOIN usuarios u ON ev.usuario_id = u.id 
-             WHERE ev.venta_id = $id ORDER BY ev.fecha DESC";
+                p.unidad_medida, p.unidad_reporte, p.factor_conversion, odma.* 
+         FROM entregas_venta ev 
+         JOIN detalle_entrega de ON ev.id = de.entrega_id 
+         JOIN detalle_venta dv ON de.detalle_venta_id = dv.id 
+         JOIN opciones_de_medida_adicional odma ON odma.id = dv.unidadMedida
+         JOIN productos p ON dv.producto_id = p.id 
+         JOIN usuarios u ON ev.usuario_id = u.id 
+         WHERE ev.venta_id = $id 
+         ORDER BY ev.fecha DESC";
         $resH = $this->db->query($sqlH);
         while ($h = $resH->fetch_assoc()) {
             $historialEntregas[] = $h;
@@ -689,11 +676,24 @@ join opciones_de_medida_adicional odma on odma.id= dv.unidadMedida
 
         // 4. Historial de Pagos
         $historialPagos = [];
-        $sqlPagos = "SELECT hp.id, hp.fecha, hp.monto, hp.metodo_pago, hp.referencia, u.nombre as usuario_nombre 
-                 FROM historial_pagos hp
-                 JOIN usuarios u ON hp.usuario_id = u.id 
-                 WHERE hp.venta_id = $id 
-                 ORDER BY hp.fecha DESC";
+        $sqlPagos = "SELECT 
+            hp.id, 
+            hp.fecha,
+            CASE 
+                WHEN UPPER(v.folio) LIKE 'VCR%' AND hp.efectivoPagado > 0 
+                    THEN  v.subtotal
+               
+                ELSE hp.monto 
+            END AS monto,
+            hp.metodo_pago, 
+            hp.referencia, 
+            u.nombre AS usuario_nombre 
+         FROM historial_pagos hp
+         JOIN ventas v ON hp.venta_id = v.id
+         JOIN usuarios u ON hp.usuario_id = u.id 
+         WHERE hp.venta_id = $id 
+         ORDER BY hp.fecha DESC";
+
         $resPagos = $this->db->query($sqlPagos);
         while ($pago = $resPagos->fetch_assoc()) {
             $historialPagos[] = $pago;

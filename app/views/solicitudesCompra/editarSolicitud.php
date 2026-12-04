@@ -172,6 +172,8 @@
     (function () {
         'use strict';
 
+        const mayus = (v) => String(v ?? '').toUpperCase();
+
         /* ── 1. Inicializar Select2 (una sola vez) ─────────────── */
         function edS_initSelect2() {
             if (!window.jQuery || !$.fn.select2) return;
@@ -193,13 +195,13 @@
             const sel = document.getElementById('edS_ubicacion_proveedor_id');
             if (!sel) return;
 
-            sel.innerHTML = '<option value="">Cargando...</option>';
+            sel.innerHTML = `<option value="">${mayus('Cargando...')}</option>`;
             if (window.jQuery && $(sel).data('select2')) {
                 $(sel).trigger('change.select2');
             }
 
             if (!proveedorId) {
-                sel.innerHTML = '<option value="">Seleccione un proveedor primero...</option>';
+                sel.innerHTML = `<option value="">${mayus('Seleccione un proveedor primero...')}</option>`;
                 if (window.jQuery && $(sel).data('select2')) $(sel).trigger('change.select2');
                 return;
             }
@@ -207,14 +209,15 @@
             fetch(`/cfsistem/app/controllers/proveedoresController.php?action=listarDireccionesProveedor&proveedor_id=${proveedorId}`)
                 .then(r => r.json())
                 .then(data => {
-                    sel.innerHTML = '<option value="0">Sin ubicación específica</option>';
+                    sel.innerHTML = `<option value="0">${mayus('Sin ubicación específica')}</option>`;
 
                     if (data.success && data.data.length) {
                         data.data.forEach(u => {
                             const opt = document.createElement('option');
                             opt.value = u.id;
-                            opt.textContent = `${u.nombre} - ${u.direccion_completa}` +
+                            const texto = `${u.nombre} - ${u.direccion_completa}` +
                                 (u.telefono ? ` (Tel: ${u.telefono})` : '');
+                            opt.textContent = mayus(texto);
                             sel.appendChild(opt);
                         });
                     }
@@ -224,7 +227,7 @@
                 })
                 .catch(err => {
                     console.error('edS_cargarUbicaciones:', err);
-                    sel.innerHTML = '<option value="0">Error al cargar</option>';
+                    sel.innerHTML = `<option value="0">${mayus('Error al cargar')}</option>`;
                     if (window.jQuery && $(sel).data('select2')) $(sel).trigger('change.select2');
                 });
         }
@@ -236,15 +239,15 @@
 
             const id = item.producto_id;
             if (document.getElementById(`edS-fila-${id}`)) {
-                Swal.fire('Aviso', 'El producto ya está en la lista', 'info');
+                Swal.fire(mayus('Aviso'), mayus('El producto ya está en la lista'), 'info');
                 return;
             }
 
             const detalleId = opts.esNueva ? 0 : (item.detalle_id || 0);
-            const nombre = item.producto_nombre || item.nombre || '';
-            const sku = item.sku || '';
+            const nombre = mayus(item.producto_nombre || item.nombre || '');
+            const sku = mayus(item.sku || '');
             const cantidad = parseFloat(item.cantidad) || 1;
-            const unidadReporte = item.unidad_reporte || 'Mayoreo';
+            const unidadReporte = mayus(item.unidad_reporte || 'Mayoreo');
             const precioUnit = parseFloat(item.precio_unitario) ||
                 (parseFloat(item.costo) / (cantidad || 1)) || 0;
             const precioTotal = parseFloat(item.precio) || (cantidad * precioUnit);
@@ -255,7 +258,7 @@
             <input type="hidden" name="edS_items[${id}][detalle_id]" value="${detalleId}">
             <input type="hidden" name="edS_items[${id}][producto_id]" value="${id}">
 
-            <td class="ps-4">
+            <td class="ps-4 text-uppercase">
                 <b>${nombre}</b><br>
                 <small class="text-body-secondary">${sku}</small>
             </td>
@@ -272,9 +275,9 @@
             </td>
 
             <td>
-                <select name="edS_items[${id}][unidad]" class="form-select edS-unidad"
+                <select name="edS_items[${id}][unidad]" class="form-select edS-unidad text-uppercase"
                         onchange="edS_recalcularTotal()">
-                    <option value="1" ${unidadReporte === 'Mayoreo' ? 'selected' : ''}>${unidadReporte}</option>
+                    <option value="1" ${unidadReporte === 'MAYOREO' ? 'selected' : ''}>${unidadReporte}</option>
                 </select>
             </td>
 
@@ -341,9 +344,9 @@
 
             const el = document.getElementById('edS_costoTotalCompra');
             if (el) {
-                el.textContent = totalGeneral.toLocaleString('es-MX', {
+                el.textContent = mayus(totalGeneral.toLocaleString('es-MX', {
                     style: 'currency', currency: 'MXN'
-                });
+                }));
             }
         }
 
@@ -352,7 +355,7 @@
             edS_initSelect2();
 
             Swal.fire({
-                title: 'Cargando solicitud...',
+                title: mayus('Cargando solicitud...'),
                 allowOutsideClick: false,
                 didOpen: () => Swal.showLoading()
             });
@@ -363,7 +366,7 @@
                     Swal.close();
 
                     if (res.status !== 'success' || !res.data || !res.data.length) {
-                        Swal.fire('Error', 'No se pudo cargar la solicitud', 'error');
+                        Swal.fire(mayus('Error'), mayus('No se pudo cargar la solicitud'), 'error');
                         return;
                     }
 
@@ -376,8 +379,8 @@
                         `#${id.toString().padStart(5, '0')}`;
 
                     const badge = document.getElementById('edS_estado');
-                    badge.textContent = base.estado_nombre || 'Borrador';
-                    badge.className = 'badge ' + (base.estado_clase || 'bg-secondary');
+                    badge.textContent = mayus(base.estado_nombre || 'Borrador');
+                    badge.className = 'badge text-uppercase ' + (base.estado_clase || 'bg-secondary');
 
                     /* Selects de cabecera */
                     document.getElementById('edS_almacen_id').value = base.almacen_id || '';
@@ -402,7 +405,7 @@
                     /* Calcular total a partir de lo almacenado (no sobreescribir precios) */
                     const totalStored = data.reduce((acc, i) => acc + (parseFloat(i.precio) || 0), 0);
                     document.getElementById('edS_costoTotalCompra').textContent =
-                        totalStored.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
+                        mayus(totalStored.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' }));
 
                     /* Mostrar modal */
                     bootstrap.Modal.getOrCreateInstance(
@@ -412,7 +415,7 @@
                 .catch(err => {
                     Swal.close();
                     console.error('edS_abrirModalEditar:', err);
-                    Swal.fire('Error', 'No se pudo conectar con el servidor', 'error');
+                    Swal.fire(mayus('Error'), mayus('No se pudo conectar con el servidor'), 'error');
                 });
         }
 
@@ -431,9 +434,9 @@
 
             edS_agregarFila({
                 producto_id: option.value,
-                producto_nombre: data.nombre,
-                sku: data.sku,
-                unidad_reporte: data.ur || 'Mayoreo',
+                producto_nombre: mayus(data.nombre),
+                sku: mayus(data.sku),
+                unidad_reporte: mayus(data.ur || 'Mayoreo'),
                 cantidad: 1,
                 precio_unitario: 0,
                 precio: 0
@@ -447,16 +450,16 @@
             e.preventDefault();
 
             if (!document.querySelector('#edS_tablaDetalle tbody tr')) {
-                return Swal.fire('Atención', 'Agregue al menos un producto', 'warning');
+                return Swal.fire(mayus('Atención'), mayus('Agregue al menos un producto'), 'warning');
             }
 
             const almacenId = document.getElementById('edS_almacen_id').value;
             if (!almacenId) {
-                return Swal.fire('Atención', 'Seleccione un almacén de cargo', 'warning');
+                return Swal.fire(mayus('Atención'), mayus('Seleccione un almacén de cargo'), 'warning');
             }
 
             Swal.fire({
-                title: 'Guardando cambios...',
+                title: mayus('Guardando cambios...'),
                 allowOutsideClick: false,
                 didOpen: () => Swal.showLoading()
             });
@@ -473,11 +476,11 @@
                 if (res.status === 'success') {
                     await Swal.fire({
                         icon: 'success',
-                        title: '¡Actualizada!',
-                        text: res.message || 'Los cambios se guardaron correctamente.',
+                        title: mayus('¡Actualizada!'),
+                        text: mayus(res.message || 'Los cambios se guardaron correctamente.'),
                         showDenyButton: true,
-                        confirmButtonText: 'IMPRIMIR',
-                        denyButtonText: 'CERRAR',
+                        confirmButtonText: mayus('IMPRIMIR'),
+                        denyButtonText: mayus('CERRAR'),
                         confirmButtonColor: '#34c759',
                         denyButtonColor: '#5856d6'
                     }).then(r => {
@@ -491,11 +494,11 @@
                         setTimeout(() => location.reload(), 400);
                     });
                 } else {
-                    Swal.fire('Error', res.message || 'No se pudo actualizar', 'error');
+                    Swal.fire(mayus('Error'), mayus(res.message || 'No se pudo actualizar'), 'error');
                 }
             } catch (err) {
                 console.error('edS_form submit:', err);
-                Swal.fire('Error', 'Fallo de conexión', 'error');
+                Swal.fire(mayus('Error'), mayus('Fallo de conexión'), 'error');
             }
         });
 

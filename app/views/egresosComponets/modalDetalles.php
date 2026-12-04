@@ -225,7 +225,7 @@
                 let totalCant = parseFloat(item.cantidad_recibida || 0);
 
                 if (factor && factor > 0) {
-                    conversionInfo = `<div class="text-primary fw-bold" style="font-size: 0.75rem;">
+                    conversionInfo = `<div class="text-primary fw-bold text-uppercase" style="font-size: 0.75rem;">
                     (1 ${item.unidad_reporte} = ${factor} ${item.unidad_medida})
                 </div>`;
                 }
@@ -251,7 +251,7 @@
                         detalleMovimientos += `
         <div class="small p-1 mb-1 bg-white border-start border-success border-3 shadow-sm d-flex justify-content-between align-items-center" style="font-size: 0.7rem;">
             <div>
-                <i class="bi bi-arrow-right text-success"></i>${item.producto_id} ${mov} ${item.unidad_medida}
+                <i class="bi bi-arrow-right text-success text-uppercase"></i>${item.producto_id} ${mov} ${item.unidad_medida}
             </div>
             ${btnEliminar}
         </div>`;
@@ -270,28 +270,28 @@
                 <tr>
                     <td style="font-family: monospace; color: #64748b;">${item.sku || 'N/A'}</td>
                     <td>
-                        <div class="fw-bold text-dark">${nombre}</div>
+                        <div class="fw-bold text-dark text-uppercase">${nombre}</div>
                         ${conversionInfo}
                         ${detalleMovimientos}
                     </td>
                     <td class="text-center bg-light">
-                        <span class="d-block fw-bold">${totalComprado} ${item.unidad_reporte}</span>
-                        <small class="text-body-secondary">(${unidadc} ${item.unidad_medida})</small>
+                        <span class="d-block fw-bold text-uppercase">${totalComprado} ${item.unidad_reporte}</span>
+                        <small class="text-body-secondary text-uppercase">(${unidadc} ${item.unidad_medida})</small>
                     </td>
                     <td class="text-center text-success fw-bold bg-light">
-                        <span class="d-block fw-bold">${totalr} ${item.unidad_reporte}</span>
-                        <small class="text-body-secondary">(${unidadr} ${item.unidad_medida})</small>
+                        <span class="d-block fw-bold text-uppercase">${totalr} ${item.unidad_reporte}</span>
+                        <small class="text-body-secondary text-uppercase">(${unidadr} ${item.unidad_medida})</small>
                     </td>
                     <td class="text-center text-success fw-bold bg-light">
                         ${item.cantidad_excedente > 0 ? `
-                            <span class="d-block fw-bold">${totale} ${item.unidad_reporte}</span>
-                            <small class="text-body-secondary">${item.cantidad_excedente} ${item.unidad_medida}</small>
+                            <span class="d-block fw-bold text-uppercase">${totale} ${item.unidad_reporte}</span>
+                            <small class="text-body-secondary text-uppercase">${item.cantidad_excedente} ${item.unidad_medida}</small>
                         ` : '0'}
                     </td>
                     <td class="text-center bg-light">
                         ${item.cantidad_faltante > 0 ? `
-                            <span class="d-block fw-bold">${totalf} ${item.unidad_reporte}</span>
-                            <small class="text-body-secondary">${item.cantidad_faltante} ${item.unidad_medida}</small>
+                            <span class="d-block fw-bold text-uppercase">${totalf} ${item.unidad_reporte}</span>
+                            <small class="text-body-secondary text-uppercase">${item.cantidad_faltante} ${item.unidad_medida}</small>
                         ` : '0'}
                     </td>
                     <td class="text-end">$${unidadr >= 1 ? parseFloat(item.precio_unitario * factor).toFixed(2) + " x " + item.unidad_reporte : parseFloat(item.precio_unitario).toFixed(2) + " x " + item.unidad_medida}</td>
@@ -413,20 +413,18 @@
         const elemento = document.getElementById('compraDetalle_areaCapturaPDF');
         if (!elemento) return;
 
-        // Extraer folio para el nombre del archivo
-        const folioEl = document.querySelector('.compra-remision-badge span');
-        const folio = folioEl ? folioEl.innerText.trim() : '000';
+        // ✅ Selector anclado + sanitización del folio
+        const folioEl = document.querySelector('#compraDetalle_areaCapturaPDF .compra-remision-badge span');
+        const folioRaw = folioEl ? folioEl.innerText.trim() : '000';
+        const folio = folioRaw.replace(/[\\/:*?"<>|#\s]/g, '_') || '000';
 
-        // ---------- DETECCIÓN ROBUSTA DE MÓVIL ----------
-        // Incluye iPad con iPadOS 13+ (que se reporta como MacIntel)
+        // ---------- DETECCIÓN MÓVIL ----------
         const esMovil =
             /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(navigator.userAgent) ||
             (navigator.maxTouchPoints && navigator.maxTouchPoints > 2 && /MacIntel/.test(navigator.platform));
 
-        // ---------- MÓVIL: generar PDF y descargar ----------
+        // ---------- MÓVIL ----------
         if (esMovil) {
-
-            // Aviso visual (la generación puede tardar unos segundos)
             if (typeof Swal !== 'undefined') {
                 Swal.fire({
                     title: 'Generando PDF…',
@@ -439,51 +437,32 @@
 
             const opciones = {
                 margin: [5, 5, 5, 5],
-                filename: `Compra_${folio}.pdf`,
+                filename: `compra_folio_${folio}.pdf`,
                 image: { type: 'jpeg', quality: 0.95 },
-                html2canvas: {
-                    scale: 2,
-                    useCORS: true,
-                    letterRendering: true,
-                    logging: false,
-                    scrollY: 0
-                },
-                // A4 horizontal es más seguro que A5 para que no se corte la tabla
+                html2canvas: { scale: 2, useCORS: true, letterRendering: true, logging: false, scrollY: 0 },
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
                 pagebreak: { mode: ['css', 'legacy'] }
             };
 
-            // Preferir html3pdf (más estable en iOS); si no está, usar html2pdf
             const generador = (typeof html3pdf !== 'undefined') ? html3pdf : window.html2pdf;
 
             if (typeof generador !== 'function') {
-                if (typeof Swal !== 'undefined') {
-                    Swal.fire('Error', 'La librería de PDF no está cargada. Revisa la consola.', 'error');
-                } else {
-                    alert('La librería de PDF no está cargada.');
-                }
+                if (typeof Swal !== 'undefined') Swal.fire('Error', 'La librería de PDF no está cargada.', 'error');
+                else alert('La librería de PDF no está cargada.');
                 return;
             }
 
-            generador()
-                .set(opciones)
-                .from(elemento)
-                .save()
-                .then(() => {
-                    if (typeof Swal !== 'undefined') Swal.close();
-                    console.log('PDF generado:', `Compra_${folio}.pdf`);
-                })
+            generador().set(opciones).from(elemento).save()
+                .then(() => { if (typeof Swal !== 'undefined') Swal.close(); })
                 .catch((err) => {
                     console.error('Error al generar PDF:', err);
-                    if (typeof Swal !== 'undefined') {
-                        Swal.fire('Error', 'No se pudo generar el PDF. Intenta de nuevo.', 'error');
-                    }
+                    if (typeof Swal !== 'undefined') Swal.fire('Error', 'No se pudo generar el PDF. Intenta de nuevo.', 'error');
                 });
 
-            return; // No continuar al iframe en móvil
+            return;
         }
 
-        // ---------- ESCRITORIO: iframe oculto (tu código actual) ----------
+        // ---------- ESCRITORIO ----------
         const iframe = document.createElement('iframe');
         iframe.setAttribute('aria-hidden', 'true');
         iframe.style.position = 'fixed';
@@ -503,7 +482,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>COMPRA - ${folio}</title>
+        <title>compra_folio_${folio}</title>
         <link rel="icon" type="image/png" href="/cfsistem/public/assets/logo.png">
         <link rel="shortcut icon" href="/cfsistem/public/assets/logo.ico" type="image/x-icon">
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -551,15 +530,20 @@
         const win = iframe.contentWindow;
 
         let limpiado = false;
+        // ✅ CLAVE: el navegador usa el título del documento PADRE al imprimir un iframe.
+        //    Guardamos el original y lo cambiamos temporalmente al nombre deseado.
+        const tituloOriginal = document.title;
+
         const limpiar = () => {
             if (limpiado) return;
             limpiado = true;
-            if (iframe && iframe.parentNode) {
-                iframe.parentNode.removeChild(iframe);
-            }
+            document.title = tituloOriginal;   // restaurar siempre
+            if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
         };
 
+        // Restaurar también si el usuario cancela el diálogo
         win.onafterprint = limpiar;
+        window.addEventListener('afterprint', limpiar, { once: true });
 
         const imgs = Array.from(iframe.contentDocument.images || []);
         const esperarImagenes = Promise.all(
@@ -578,13 +562,21 @@
             .then(() => {
                 requestAnimationFrame(() => {
                     try {
-                        win.focus();
-                        win.print();
+                        // ✅ Cambiamos el título del padre JUSTO antes de imprimir
+                        document.title = `compra_folio_${folio}`;
+
+                        // Pequeño delay: algunos navegadores necesitan aplicar el título
+                        setTimeout(() => {
+                            win.focus();
+                            win.print();
+
+                            // Fallback por si onafterprint no dispara (Safari, cancelaciones)
+                            setTimeout(limpiar, 1500);
+                        }, 80);
                     } catch (e) {
                         console.error('Error al imprimir:', e);
                         limpiar();
                     }
-                    setTimeout(limpiar, 2000);
                 });
             });
     }

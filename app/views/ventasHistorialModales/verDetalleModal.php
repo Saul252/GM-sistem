@@ -200,6 +200,7 @@
                                     <tr class="small text-uppercase">
                                         <th>Producto</th>
                                         <th class="text-center">Venta</th>
+                                        <th class="text-center">subtotal</th>
                                         <th class="text-center">Surtido</th>
                                         <th class="text-center text-danger">Falta</th>
                                         <th class="text-center col-input d-none">Entrega</th>
@@ -443,6 +444,10 @@
                 const faltaHtml = (pendiente > 0)
                     ? `<span class="fw-bold">${fmtNum(faltaFmt.cantidad)} ${faltaFmt.unidad}</span>`
                     : '<span class="text-success fw-bold">Completo</span>';
+                const subtotalFormateado = new Intl.NumberFormat("es-MX", {
+                    style: "currency",
+                    currency: "MXN"
+                }).format(Number(p.subtotal) || 0);
 
                 // ── Input de entrega ──
                 // Máximo en unidad de reporte = min(pendiente, disponible) / factor
@@ -487,6 +492,7 @@
                         ${leyendaEq}
                     </td>
                     <td class="text-center">${ventaHtml}</td>
+                    <td class="text-center text-nowrap">${subtotalFormateado}</td>                   
                     <td class="text-center">${surtidoHtml}</td>
                     <td class="text-center text-danger">${faltaHtml}</td>
                     <td class="text-center col-input d-none">${inputHtml}</td>

@@ -327,10 +327,10 @@
             }
         }
     </style>
-
     <script>
         let observaciones = '';
         let filasHtmlGastoIVA = '';
+        let gastoIdActual = '';
 
         /* =========================================================
            CARGAR VISTA DETALLE
@@ -340,13 +340,13 @@
 
             filasHtmlGastoIVA = '';
             observaciones = '';
+            gastoIdActual = gastoId;
 
             $.get(`/cfsistem/app/controllers/egresosController.php?action=obtenerDetalleMovimiento&tipo=${gastoTipo}&id=${gastoId}`, function (responseDetalle) {
                 if (!responseDetalle.success) return Swal.fire('Error', responseDetalle.message, 'error');
 
                 const cabeceraGasto = responseDetalle.cabecera;
                 let filasHtmlGasto = '';
-                console.log(responseDetalle);
 
                 responseDetalle.items.forEach(itemGasto => {
                     filasHtmlGasto += `
@@ -476,13 +476,15 @@
         }
 
         /* =========================================================
-           GENERADOR DE COMPROBANTE (iframe con reload al cerrar)
+           GENERADOR DE COMPROBANTE
+           - Escritorio: iframe oculto + print (sin recargar la página)
+           - Móvil: html2canvas + jsPDF -> descarga (sin recargar la página)
            ========================================================= */
         async function gastoDetalle_generarComprobante(htmlBody, nombreArchivo) {
             const esMovil = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
             // ═══════════════════════════════════════════════════════
-            // ESCRITORIO → iframe oculto + reload al cerrar diálogo
+            // ESCRITORIO → iframe oculto
             // ═══════════════════════════════════════════════════════
             if (!esMovil) {
                 // Eliminar iframe previo si quedó huérfano
@@ -539,70 +541,46 @@
 
                 const win = iframe.contentWindow;
 
-                // ═══════════════════════════════════════════════════════════
-                // 🔥 RELOAD A PRUEBA DE BALAS
-                // ═══════════════════════════════════════════════════════════
-                let yaRecargo = false;
+                // Chrome/Edge usan el título de la página principal como nombre sugerido del PDF
+                const tituloOriginal = document.title;
+                document.title = nombreArchivo.replace(/\.pdf$/i, '');
 
-                const recargarPagina = () => {
-                    if (yaRecargo) return;
-                    yaRecargo = true;
+                // ─────────────────────────────────────────────────────
+                // Limpieza al cerrar el diálogo (SIN recargar la página)
+                // ─────────────────────────────────────────────────────
+                let yaLimpio = false;
 
-                    console.log('[Print] Cerrando diálogo → recargando en 800ms...');
-
-                    // Limpiar listeners ANTES de tocar el DOM
-                    try { window.onafterprint = null; } catch (_) { }
-                    try { win.onafterprint = null; } catch (_) { }
-
-                    // Delay largo (800ms) para asegurar que el diálogo terminó de cerrarse
-                    setTimeout(() => {
-                        console.log('[Print] Intento 1: location.reload()');
-                        try {
-                            window.location.reload();
-                        } catch (e) {
-                            console.error('[Print] reload() falló:', e);
-                        }
-
-                        // Fallback 1: si reload no funcionó, forzar navegación con href
-                        setTimeout(() => {
-                            console.log('[Print] Intento 2: location.href = ...');
-                            try {
-                                window.location.href = window.location.href;
-                            } catch (e) {
-                                console.error('[Print] href falló:', e);
-                            }
-
-                            // Fallback 2: replace como último recurso
-                            setTimeout(() => {
-                                console.log('[Print] Intento 3: location.replace()');
-                                try {
-                                    window.location.replace(window.location.pathname + window.location.search);
-                                } catch (e) {
-                                    console.error('[Print] replace falló:', e);
-                                }
-                            }, 600);
-                        }, 600);
-                    }, 800);
-                };
-
-                // 🔥 postMessage: mecanismo más confiable
-                // (funciona en TODOS los navegadores, incluido Safari)
                 const onMessage = (e) => {
-                    if (e.data === 'gastoDetalle-print-closed') {
-                        recargarPagina();
-                    }
+                    if (e.data === 'gastoDetalle-print-closed') limpiar();
                 };
-                window.addEventListener('message', onMessage);
 
+                const limpiar = () => {
+                    if (yaLimpio) return;
+                    yaLimpio = true;
+
+                    // Restaurar título original
+                    document.title = tituloOriginal;
+
+                    // Quitar listeners
+                    window.removeEventListener('afterprint', limpiar);
+                    window.removeEventListener('message', onMessage);
+                    try { win.removeEventListener('afterprint', limpiar); } catch (_) { }
+
+                    // Quitar el iframe con un pequeño retraso (Safari dispara afterprint pronto)
+                    setTimeout(() => {
+                        const f = document.getElementById('gastoDetalle_printFrame');
+                        if (f) f.remove();
+                    }, 1000);
+                };
+
+                window.addEventListener('message', onMessage);
+                window.addEventListener('afterprint', limpiar);
                 try {
                     win.addEventListener('afterprint', () => {
                         try { win.parent.postMessage('gastoDetalle-print-closed', '*'); } catch (_) { }
+                        limpiar();
                     });
                 } catch (_) { }
-
-                // 🔥 Listeners directos (backup)
-                win.onafterprint = recargarPagina;
-                window.onafterprint = recargarPagina;
 
                 // Esperar imágenes y lanzar print
                 const imgs = Array.from(iframe.contentDocument.images || []);
@@ -626,13 +604,15 @@
                                 win.print();
                             } catch (e) {
                                 console.error('[Print] Error al imprimir:', e);
-                                recargarPagina();
+                                limpiar();
                             }
                         });
                     });
                 return;
-            } // ═══════════════════════════════════════════════════════
-            // MÓVIL → html2canvas + jsPDF → descarga + reload
+            }
+
+            // ═══════════════════════════════════════════════════════
+            // MÓVIL → html2canvas + jsPDF → descarga
             // ═══════════════════════════════════════════════════════
             if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') {
                 Swal.fire({
@@ -741,8 +721,6 @@
                     scrollY: 0
                 });
 
-                console.log('[GastoPDF] Canvas:', canvas.width, 'x', canvas.height);
-
                 const { jsPDF } = window.jspdf;
                 const orientacion = canvas.width >= canvas.height ? 'landscape' : 'portrait';
                 const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: orientacion });
@@ -775,8 +753,6 @@
                     throw new Error('El PDF generado está vacío');
                 }
 
-                console.log('[GastoPDF] PDF size:', (pdfBlob.size / 1024).toFixed(1), 'KB');
-
                 const url = URL.createObjectURL(pdfBlob);
                 const a = document.createElement('a');
                 a.href = url;
@@ -791,6 +767,7 @@
                     URL.revokeObjectURL(url);
                 }, 3000);
 
+                // Ya no se recarga la página tras la descarga
                 Swal.fire({
                     icon: 'success',
                     title: 'PDF descargado',
@@ -800,9 +777,6 @@
                     timer: 2500,
                     timerProgressBar: true,
                     showConfirmButton: false
-                }).then(() => {
-                    // 🔥 Recargar página tras descarga en móvil
-                    setTimeout(() => window.location.reload(), 300);
                 });
 
             } catch (err) {

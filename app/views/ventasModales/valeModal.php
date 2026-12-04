@@ -1,5 +1,5 @@
 <!-- ============================================================= -->
-<!-- MODAL CREAR VALE — con slider de porcentaje (0% – 100%)       -->
+<!-- MODAL CREAR VALE — monto fijo en pesos (sin porcentaje)       -->
 <!-- ============================================================= -->
 <style>
     #modalCrearVale .modal-content {
@@ -88,56 +88,6 @@
         padding: .85rem 1.25rem;
     }
 
-    /* Slider de porcentaje */
-    #modalCrearVale .vale-slider-wrap {
-        background: var(--bs-tertiary-bg);
-        border: 1px solid var(--bs-border-color);
-        border-radius: .85rem;
-        padding: .85rem 1rem .5rem;
-    }
-
-    #modalCrearVale .vale-slider-pct {
-        font-size: 1.6rem;
-        font-weight: 800;
-        color: var(--bs-success-text-emphasis);
-        line-height: 1;
-    }
-
-    #modalCrearVale .vale-slider-pct small {
-        font-size: .9rem;
-        font-weight: 600;
-        opacity: .7;
-    }
-
-    #modalCrearVale #vale_pct_slider {
-        accent-color: #198754;
-        width: 100%;
-    }
-
-    #modalCrearVale #vale_pct_slider::-webkit-slider-thumb {
-        background: #198754;
-        border: 2px solid #fff;
-        box-shadow: 0 0 0 2px #198754;
-        width: 1.15rem;
-        height: 1.15rem;
-        margin-top: -.45rem;
-    }
-
-    #modalCrearVale #vale_pct_slider::-webkit-slider-runnable-track {
-        height: .35rem;
-        border-radius: 1rem;
-        background: var(--bs-success-bg-subtle);
-    }
-
-    #modalCrearVale .vale-slider-marks {
-        display: flex;
-        justify-content: space-between;
-        font-size: .68rem;
-        color: var(--bs-secondary-color);
-        margin-top: .15rem;
-        font-weight: 600;
-    }
-
     /* Vista previa tipo boleto */
     .vale-preview {
         position: relative;
@@ -190,14 +140,6 @@
         margin: .25rem 0;
     }
 
-    .vale-preview .pv-pct {
-        font-size: .75rem;
-        font-weight: 700;
-        letter-spacing: .05em;
-        opacity: .85;
-        margin-bottom: .25rem;
-    }
-
     .vale-preview .pv-codigo {
         font-family: 'Courier New', monospace;
         font-size: .78rem;
@@ -230,48 +172,16 @@
                     <div class="col-md-7">
                         <div class="row g-3">
 
-                            <!-- Monto de la venta -->
-                            <div class="col-12">
-                                <label class="form-label">Monto de la venta</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">$</span>
-                                    <input type="number" id="vale_monto_venta" class="form-control" step="0.01" min="0"
-                                        placeholder="0.00" oninput="calcularValeModal()">
-                                </div>
-                            </div>
-
-                            <!-- Slider de porcentaje 0–100% -->
-                            <div class="col-12">
-                                <label class="form-label d-flex justify-content-between align-items-center">
-                                    <span>Porcentaje del vale</span>
-                                    <span class="vale-slider-pct">
-                                        <span id="vale_pct_valor">2</span><small>%</small>
-                                    </span>
-                                </label>
-
-                                <div class="vale-slider-wrap">
-                                    <input type="range" id="vale_pct_slider" class="form-range" min="0" max="100"
-                                        step="0.5" value="2" oninput="onSliderVale(this.value)">
-                                    <div class="vale-slider-marks">
-                                        <span>0%</span>
-                                        <span>25%</span>
-                                        <span>50%</span>
-                                        <span>75%</span>
-                                        <span>100%</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Monto del vale (calculado, editable) -->
+                            <!-- Monto del vale (fijo, en pesos) -->
                             <div class="col-12">
                                 <label class="form-label">Monto del vale</label>
                                 <div class="input-group">
                                     <span class="input-group-text vale-money">$</span>
                                     <input type="number" id="vale_monto" class="form-control" step="0.01" min="1"
-                                        oninput="montoValeEditado()">
+                                        placeholder="0.00" oninput="montoValeEditado()">
                                 </div>
-                                <small class="text-body-secondary" id="vale_regla_leyenda">
-                                    $100 por cada $5,000 de compra (2.00%)
+                                <small class="text-body-secondary" id="vale_leyenda">
+                                    Ingresa el monto del vale
                                 </small>
                             </div>
 
@@ -296,7 +206,6 @@
                         <div class="vale-preview">
                             <div class="pv-titulo">VALE DE DESCUENTO</div>
                             <div class="pv-monto" id="pv_monto">$0.00</div>
-                            <div class="pv-pct" id="pv_pct">2% de descuento</div>
                             <div class="pv-codigo" id="pv_codigo">—</div>
                         </div>
                     </div>
@@ -369,40 +278,9 @@
     function actualizarPreviewVale() {
         const monto = parseFloat(document.getElementById('vale_monto').value) || 0;
         const codigo = document.getElementById('vale_codigo').value || '—';
-        const pct = parseFloat(document.getElementById('vale_pct_slider').value) || 0;
 
         document.getElementById('pv_monto').textContent = '$' + monto.toFixed(2);
-        document.getElementById('pv_pct').textContent = pct.toFixed(1).replace(/\.0$/, '') + '% de descuento';
         document.getElementById('pv_codigo').textContent = codigo;
-    }
-
-    // -------- El slider mueve el % --------
-    function onSliderVale(valor) {
-        const pct = parseFloat(valor) || 0;
-        document.getElementById('vale_pct_valor').textContent = pct.toFixed(1).replace(/\.0$/, '');
-        calcularValeModal();
-    }
-
-    // -------- Cálculo del vale según el % del slider --------
-    function calcularValeModal() {
-        const venta = parseFloat(document.getElementById('vale_monto_venta').value) || 0;
-        const pct = parseFloat(document.getElementById('vale_pct_slider').value) || 0;
-
-        // Leyenda dinámica
-        const leyenda = pct > 0
-            ? `${pct.toFixed(1).replace(/\.0$/, '')}% del total de la venta`
-            : 'Mueve el deslizador para asignar un porcentaje';
-        document.getElementById('vale_regla_leyenda').textContent = leyenda;
-
-        // Monto proporcional
-        if (venta > 0 && pct > 0) {
-            const vale = venta * (pct / 100);
-            document.getElementById('vale_monto').value = vale.toFixed(2);
-        } else {
-            document.getElementById('vale_monto').value = '';
-        }
-
-        actualizarPreviewVale();
     }
 
     // El monto se puede editar a mano; solo refresca la vista previa
@@ -411,13 +289,27 @@
     }
 
     // -------- Abrir modal --------
-    function abrirModalCrearVale() {
-        const textoLimpio = $("#costoTotalCompraEditar").text().replace(/[^0-9.-]+/g, "");
-        const montoVenta = parseFloat(textoLimpio) || 0;
-
-        document.getElementById('vale_monto_venta').value = montoVenta > 0 ? montoVenta.toFixed(2) : '';
+    /**
+     * Abre el modal para crear vale.
+     * @param {number|null} monto        Importe fijo del vale en pesos (ej. 500 → vale de $500).
+     * @param {string|null} observacion  Texto descriptivo opcional para el campo de observaciones.
+     */
+    function abrirModalCrearVale(monto = null, observacion = null) {
         document.getElementById('vale_codigo').value = generarCodigoVale();
-        document.getElementById('vale_obs').value = '';
+
+        // Observación (si no viene, limpia el campo)
+        const obsEl = document.getElementById('vale_obs');
+        if (obsEl) obsEl.value = observacion ? String(observacion) : '';
+
+        // Monto fijo del vale
+        const montoNum = (monto !== null && monto !== undefined && !isNaN(parseFloat(monto)))
+            ? Math.round(parseFloat(monto) * 100) / 100
+            : null;
+
+        document.getElementById('vale_monto').value = montoNum !== null && montoNum > 0 ? montoNum.toFixed(2) : '';
+        document.getElementById('vale_leyenda').textContent = montoNum !== null && montoNum > 0
+            ? 'Monto calculado según las ofertas aplicadas (puedes ajustarlo)'
+            : 'Ingresa el monto del vale';
 
         // Expiración por defecto: 30 días (hora local)
         const f = new Date();
@@ -426,29 +318,18 @@
         const local = new Date(f.getTime() - f.getTimezoneOffset() * 60000);
         document.getElementById('vale_expiracion').value = local.toISOString().slice(0, 16);
 
-        // Se respeta el % que haya dejado el cajero
-        const pctActual = parseFloat(document.getElementById('vale_pct_slider').value) || 2;
-        document.getElementById('vale_pct_valor').textContent = pctActual.toFixed(1).replace(/\.0$/, '');
-        calcularValeModal();
+        actualizarPreviewVale();
 
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCrearVale')).show();
     }
 
     // -------- Guardar + imprimir --------
     async function guardarImprimirVale() {
-        const montoVenta = parseFloat(document.getElementById('vale_monto_venta').value) || 0;
         const monto = parseFloat(document.getElementById('vale_monto').value) || 0;
         const codigo = document.getElementById('vale_codigo').value.trim();
         const expiracion = document.getElementById('vale_expiracion').value;
         const obs = document.getElementById('vale_obs').value.trim();
-        const pct = parseFloat(document.getElementById('vale_pct_slider').value) || 0;
 
-        if (montoVenta <= 0) {
-            return Swal.fire('Aviso', 'Ingrese el monto de la venta', 'warning');
-        }
-        if (pct <= 0) {
-            return Swal.fire('Aviso', 'Mueva el deslizador para asignar un porcentaje mayor a 0%', 'warning');
-        }
         if (monto < 1) {
             return Swal.fire('Aviso', 'El monto del vale debe ser al menos $1', 'warning');
         }
@@ -489,7 +370,6 @@
             imprimirValeEnIframe({
                 codigo: codigo,
                 monto: monto,
-                pct: pct,
                 emitido: new Date(),
                 expira: expiracion ? new Date(expiracion) : null,
                 obs: obs
@@ -499,8 +379,7 @@
                 icon: 'success',
                 title: 'Vale creado',
                 html: `<p class="mb-1">Código: <b>${codigo}</b></p>
-                   <p class="mb-1">Monto: <b>$${monto.toFixed(2)}</b></p>
-                   <p class="mb-0">Descuento: <b>${pct.toFixed(1).replace(/\.0$/, '')}%</b></p>`,
+                       <p class="mb-0">Monto: <b>$${monto.toFixed(2)}</b></p>`,
                 timer: 2500,
                 showConfirmButton: false
             });
@@ -523,7 +402,6 @@
         ));
 
         const fmtMoney = n => '$' + (parseFloat(n) || 0).toFixed(2);
-        const fmtPct = n => (parseFloat(n) || 0).toFixed(1).replace(/\.0$/, '') + '%';
         const fmtFecha = d => d
             ? d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: '2-digit' })
             : 'Sin límite';
@@ -560,7 +438,6 @@
     body { padding: 2mm 3mm; font-size: 9px; line-height: 1.25; }
     .titulo { font-size: 11px; font-weight: bold; letter-spacing: 1px; }
     .sub { font-size: 8px; }
-    .pct { font-size: 12px; font-weight: bold; margin: 1mm 0 0; }
     .monto { font-size: 20px; font-weight: bold; margin: 1mm 0; }
     .codigo-texto {
         font-size: 9px; font-weight: bold;
@@ -579,7 +456,6 @@
     <div class="sub">CF Sistemas</div>
     <div class="separator"></div>
 
-    <div class="pct">${esc(fmtPct(datos.pct))} DE DESCUENTO</div>
     <div class="monto">${esc(fmtMoney(datos.monto))}</div>
     <div class="codigo-texto">${esc(codigo)}</div>
 
@@ -590,7 +466,7 @@
     <div class="small">
         Emitido: ${esc(fmtFecha(datos.emitido))} · Vence: ${esc(fmtFecha(datos.expira))}<br>
         ${datos.obs ? esc(datos.obs) + '<br>' : ''}
-        Presenta este vale al pagar.
+        Presenta este vale en tu próxima compra.
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"><\/script>
@@ -643,5 +519,124 @@
                 setTimeout(() => iframe.remove(), 1500);
             }
         }, 100);
+    }
+
+    /**
+     * Analiza las filas de #tablaDetalleEditar y consulta las ofertas.
+     * Por cada producto con oferta, si (cantidad * equivalencia) >= oferta.cantidad:
+     *     monto de la línea = (cantidad * equivalencia) / oferta.cantidad * oferta.descuento
+     * donde oferta.descuento es un IMPORTE FIJO EN PESOS (ej. $100 por cada 100 piezas).
+     * Los montos de todos los productos participantes se SUMAN y ese total
+     * es el importe del vale (ej. 5000 piezas, $100 por cada 100 → vale de $500).
+     */
+    async function evaluarOfertasYAbrirCupon() {
+        const filas = $('#tablaDetalleEditar tbody tr');
+
+        if (!filas.length) {
+            return Swal.fire('Aviso', 'No hay productos en el detalle para evaluar ofertas.', 'info');
+        }
+
+        // 1. Recorrer productos y calcular cantidad * equivalencia
+        const itemsDetalle = [];
+        filas.each(function () {
+            const fila = $(this);
+            const rawId = fila.attr('id') || '';
+            const productoId = parseInt(rawId.replace('filaEditar-', ''), 10) || 0;
+
+            const cantidadInicial = parseFloat(fila.find('.cantidad-editar').val()) || 0;
+            const eqInput = parseFloat(fila.find('.equivalencia').val());
+            const eqSelect = parseFloat(fila.find('.unidad-select-editar option:selected').data('equivalencia'));
+            const equivalencia = (!isNaN(eqInput) && eqInput > 0)
+                ? eqInput
+                : ((!isNaN(eqSelect) && eqSelect > 0) ? eqSelect : 1);
+
+            const cantidadEquivalente = cantidadInicial * equivalencia;
+            const nombreProducto = fila.find('td').first().text().trim() || `Producto #${productoId}`;
+
+            if (productoId > 0) {
+                itemsDetalle.push({
+                    producto_id: productoId,
+                    nombre: nombreProducto,
+                    cantidadInicial,
+                    equivalencia,
+                    cantidadEquivalente
+                });
+            }
+        });
+
+        if (!itemsDetalle.length) {
+            return Swal.fire('Aviso', 'No se detectaron productos válidos en la tabla.', 'warning');
+        }
+
+        try {
+            // 2. Obtener ofertas registradas
+            const resp = await fetch('/cfsistem/app/controllers/ofertasController.php?action=listar');
+            const res = await resp.json();
+            const ofertas = (res.success && Array.isArray(res.data)) ? res.data : [];
+
+            if (!ofertas.length) {
+                return Swal.fire('Sin ofertas', 'No hay ofertas registradas actualmente.', 'info');
+            }
+
+            // 3. Línea por línea: calcular el monto en pesos y acumularlo
+            const participantes = [];
+            let montoTotal = 0;
+
+            itemsDetalle.forEach(item => {
+                if (item.cantidadEquivalente <= 0) return;
+
+                // Si un mismo producto tiene varias ofertas, se toma la que dé más monto a esa línea
+                let mejor = null;
+
+                ofertas.forEach(oferta => {
+                    const ofertaProdId = parseInt(oferta.producto_id, 10) || 0;
+                    const cantidadLimite = parseFloat(oferta.cantidad) || 0;
+                    const importeBase = parseFloat(oferta.descuento) || 0;   // pesos
+
+                    if (ofertaProdId !== item.producto_id) return;
+                    if (cantidadLimite <= 0 || importeBase <= 0) return;
+                    if (item.cantidadEquivalente < cantidadLimite) return;
+
+                    const montoLinea = (item.cantidadEquivalente / cantidadLimite) * importeBase;
+
+                    if (!mejor || montoLinea > mejor.montoLinea) {
+                        mejor = {
+                            oferta_id: oferta.id,
+                            cantidadLimite,
+                            importeBase,
+                            montoLinea
+                        };
+                    }
+                });
+
+                if (mejor) {
+                    montoTotal += mejor.montoLinea;
+                    participantes.push({ ...item, ...mejor });
+                }
+            });
+
+            if (!participantes.length) {
+                return Swal.fire(
+                    'Sin oferta aplicable',
+                    'Ningún producto cumple con la cantidad mínima de una oferta.',
+                    'info'
+                );
+            }
+
+            montoTotal = Math.round(montoTotal * 100) / 100;
+
+            // 4. Observación con el detalle de cada producto participante
+            const detalleObs = participantes.map(p =>
+                `${p.nombre} (Oferta #${p.oferta_id}: ${p.cantidadEquivalente}/${p.cantidadLimite} x $${p.importeBase} = $${p.montoLinea.toFixed(2)})`
+            ).join(' + ');
+
+            const observacion = `Vale por ofertas $${montoTotal.toFixed(2)} → ${detalleObs}`;
+
+            // 5. Abrir el modal con el importe fijo del vale
+            abrirModalCrearVale(montoTotal, observacion);
+        } catch (err) {
+            console.error('Error al evaluar ofertas:', err);
+            Swal.fire('Error', 'No se pudieron consultar las ofertas para validar el cupón.', 'error');
+        }
     }
 </script>

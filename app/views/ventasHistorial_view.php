@@ -477,6 +477,7 @@
         <?php require_once __DIR__ . '/ventasHistorialModales/modalImprimirRuta.php'; ?>
         <?php require_once __DIR__ . '/ventasHistorialModales/modalSolicitudCancelacion.php'; ?>
         <?php require_once __DIR__ . '/entregasComponets/modalEntregaVentas.php'; ?>
+            <?php require_once __DIR__ . '/egresosComponets/agregarPoductoModal.php'; ?>
 
         <script>
             let timerDebounce = null;

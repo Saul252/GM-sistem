@@ -229,12 +229,12 @@
     function prepararImpresion(id) {
         fetch(`/cfsistem/app/controllers/solicitudesCompraController.php?action=obtenerDetalle&id=${id}`)
             .then(async (res) => {
-                const text = await res.text(); // 👈 primero ver crudo
+                const text = await res.text();
 
                 console.log('RAW TEXT RESPONSE:', text);
 
                 try {
-                    return JSON.parse(text); // 👈 intento manual
+                    return JSON.parse(text);
                 } catch (e) {
                     console.error('ERROR JSON:', e);
                     throw new Error('Respuesta no es JSON válido');
@@ -257,11 +257,11 @@
                 console.log(infoBase);
                 if (infoBase.ubicacion_destino > 0) {
                     cargarUbicacionParaEditar(infoBase.ubicacion_destino);
-
                 }
+
                 const partesDireccion = [
                     infoBase.dp_direccion,
-                    infoBase.dp_numeroInt,   // ojo: es dp_numeroInt, no numeroInt
+                    infoBase.dp_numeroInt,
                     infoBase.dp_colonia,
                     infoBase.dp_ciudad,
                     infoBase.dp_codigo_postal,
@@ -271,15 +271,14 @@
 
                 const direccionProveedor = partesDireccion.join(', ');
 
-
                 $('#print-folio').text(` #${id.toString().padStart(5, '0')}`);
-                $('#print-fecha').text(`Fecha: ${new Date().toLocaleDateString()}`);
-                $('#print-almacen').text(infoBase.almacen_nombre);
-                $('#print-proveedor').text(infoBase.proveedor_nombre || 'No especificado');
-                $('#print-direccion').text(direccionProveedor || 'No especificado');
-                $('#print-rfc').text(infoBase.dp_rfc || 'No especificado');
-                $('#print-telefono').text(infoBase.dp_telefono || 'No especificado');
-                $('#print-direccion-recoleccion').text(infoBase.ubicacion_destino || 'No especificado');
+                $('#print-fecha').text(`Fecha: ${new Date().toLocaleDateString()}`.toUpperCase());
+                $('#print-almacen').text((infoBase.almacen_nombre || '').toUpperCase());
+                $('#print-proveedor').text((infoBase.proveedor_nombre || 'No especificado').toUpperCase());
+                $('#print-direccion').text((direccionProveedor || 'No especificado').toUpperCase());
+                $('#print-rfc').text((infoBase.dp_rfc || 'No especificado').toUpperCase());
+                $('#print-telefono').text((infoBase.dp_telefono || 'No especificado').toUpperCase());
+                $('#print-direccion-recogida').text(String(infoBase.ubicacion_destino || 'No especificado').toUpperCase());
                 $('#dp_correo').val(infoBase.dp_correo);
 
                 $('#costo_total').text(costo.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' }) || 'nohay costo');
@@ -288,28 +287,24 @@
 
                 data.forEach(i => {
 
-                    const factor = parseFloat(i.factor_conversion) || 1;
-                    const uBase = i.unidad_medida || 'pzas';
                     const uRep = i.unidad_reporte || 'Mayoreo';
                     const costo = parseFloat(i.costo) || 0;
-
                     const cantidad = parseFloat(i.cantidad) || 0;
-
                     const costoUnitario = cantidad > 0 ? (costo / cantidad) : 0;
 
                     html += `
-                <tr>
-                    <td class="fw-bold">${i.producto_nombre}</td>
+                <tr class="text-uppercase">
+                    <td class="fw-bold text-uppercase">${i.producto_nombre}</td>
 
-                    <td class="text-center">
+                    <td class="text-center text-uppercase">
                         ${cantidad} ${uRep}
                     </td>
 
-                    <td class="text-center">
+                    <td class="text-center text-uppercase">
                         ${costoUnitario.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })}
                     </td>
 
-                    <td class="text-center">
+                    <td class="text-center text-uppercase">
                         ${costo.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })}
                     </td>
                 </tr>`;
@@ -323,12 +318,11 @@
                 console.error('FETCH ERROR:', err);
             });
     }
-
     /**
-     * Imprime el contenido de #areaImpresion usando un iframe oculto.
-     * Al terminar de imprimir (o al cancelar), el iframe se elimina automáticamente
-     * para que el sistema NO se trabe si el diálogo de impresión queda abierto.
-     */
+      * Imprime el contenido de #areaImpresion usando un iframe oculto.
+      * Al terminar de imprimir (o al cancelar), el iframe se elimina automáticamente
+      * para que el sistema NO se trabe si el diálogo de impresión queda abierto.
+      */
     function ejecutarImpresion() {
         // 1. Detectar si es un dispositivo móvil
         const esMovil = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -395,17 +389,18 @@
                 <link rel="icon" type="image/png" href="/cfsistem/public/assets/logo.png">
                 <link rel="shortcut icon" href="/cfsistem/public/assets/logo.ico" type="image/x-icon">
                 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-                <style>
-                    body { font-family: 'Inter', sans-serif; padding: 30px; }
-                    .table { background-color: #efefef00 !important; }
-                    .table-bordered th, .table-bordered td { border: 1px solid #000 !important; }
-                    .fw-bold { font-weight: bold !important; }
-                    @media print {
-                        .no-print { display: none; }
-                        @page { margin: 0 !important; }
-                    }
-                    .firma-linea { border-top: 1px solid #000; margin-top: 50px; text-align: center; padding-top: 5px; font-size: 12px; }
-                </style>
+              <style>
+               body { font-family: 'Inter', sans-serif; padding: 30px; }
+    * { text-transform: uppercase; }
+    .table { background-color: #efefef00 !important; }
+    .table-bordered th, .table-bordered td { border: 1px solid #000 !important; }
+    .fw-bold { font-weight: bold !important; }
+    @media print {
+        .no-print { display: none; }
+        @page { margin: 0 !important; }
+    }
+    .firma-linea { border-top: 1px solid #000; margin-top: 50px; text-align: center; padding-top: 5px; font-size: 12px; }
+</style>
             </head>
             <body>
                 <img

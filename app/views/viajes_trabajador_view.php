@@ -42,7 +42,7 @@
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
         }
 
-        .ios-input {
+        . {
 
             border-radius: 10px;
             padding: 10px;
@@ -60,6 +60,31 @@
                 margin-left: 0;
             }
         }
+
+        .velo-tema {
+            --velo-bg: rgba(255, 255, 255, 0.72);
+            --velo-borde: rgba(15, 23, 42, 0.08);
+            background-color: var(--velo-bg);
+            border: 1px solid var(--velo-borde);
+            border-radius: 16px;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        /* Soporte automático si el tema oscuro viene por Bootstrap 5.3 o atributo/clase */
+        [data-bs-theme="dark"] .velo-tema,
+        .dark-mode .velo-tema,
+        .theme-dark .velo-tema {
+            --velo-bg: rgba(15, 23, 42, 0.72);
+            --velo-borde: rgba(255, 255, 255, 0.12);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root:not([data-bs-theme="light"]) .velo-tema {
+                --velo-bg: rgba(15, 23, 42, 0.72);
+                --velo-borde: rgba(255, 255, 255, 0.12);
+            }
+        }
     </style>
 </head>
 
@@ -68,128 +93,149 @@
     <?php renderizarLayout($paginaActual); ?>
 
     <main class="main-content">
-        <div class="container-fluid">
+        <div class="velo-tema">
+            <div class="container-fluid">
 
-            <!-- HEADER -->
-            <div class="d-flex justify-content-between align-items-end mb-4">
-                <div>
-                    <h1 class="fw-bold m-0">Logística</h1>
-                    <p class="text-secondary m-0">Control de viajes y personal</p>
+                <!-- HEADER -->
+                <div class="d-flex justify-content-between align-items-end mb-4">
+                    <div>
+                        <h1 class="fw-bold m-0">Logística</h1>
+                        <p class="text-secondary m-0">Control de viajes y personal</p>
+                    </div>
                 </div>
-            </div>
 
-            <!-- FILTROS -->
-            <div class="glass-card p-4 mb-4">
-                <form id="formFiltros" class="row g-3">
-                    <?php
-                    $hoy = date('Y-m-d');
-                    $inicioSemana = date('Y-m-d', strtotime('monday this week'));
-                    ?>
-                    <div class="col-md-2">
-                        <label class="small fw-bold text-body-secondary">Inicio</label>
-                        <input type="date" id="fecha_inicio" value="<?= $inicioSemana ?>"
-                            class="form-control ios-input">
-                    </div>
+                <!-- FILTROS -->
+                <div class="velo-tema p-4 mb-4">
+                    <form id="formFiltros" class="row g-2 align-items-end">
+                        <?php
+                        $hoy = date('Y-m-d');
+                        $inicioSemana = date('Y-m-d', strtotime('monday this week'));
+                        ?>
 
-                    <div class="col-md-2">
-                        <label class="small fw-bold text-body-secondary">Fin</label>
-                        <input type="date" id="fecha_fin" value="<?= $hoy ?>" class="form-control ios-input">
-                    </div>
+                        <!-- Inicio -->
+                        <div class="col-6 col-sm-6 col-md-4 col-lg-3 col-xl">
+                            <label for="fecha_inicio"
+                                class="small fw-semibold text-body-secondary text-uppercase mb-1 d-block"
+                                style="font-size: 0.7rem;">Inicio</label>
+                            <input type="date" id="fecha_inicio" value="<?= $inicioSemana ?>"
+                                class="form-control form-control-sm rounded-3 shadow-sm">
+                        </div>
 
-                    <div class="col-md-2">
+                        <!-- Fin -->
+                        <div class="col-6 col-sm-6 col-md-4 col-lg-3 col-xl">
+                            <label for="fecha_fin"
+                                class="small fw-semibold text-body-secondary text-uppercase mb-1 d-block"
+                                style="font-size: 0.7rem;">Fin</label>
+                            <input type="date" id="fecha_fin" value="<?= $hoy ?>"
+                                class="form-control form-control-sm rounded-3 shadow-sm">
+                        </div>
 
-                        <label class="small fw-bold text-body-secondary text-uppercase">
-                            Almacén / Sucursal
-                        </label>
+                        <!-- Almacén / Sucursal -->
+                        <div class="col-12 col-sm-6 col-md-4 col-lg-3 col-xl">
+                            <label for="almacen_select"
+                                class="small fw-semibold text-body-secondary text-uppercase mb-1 text-truncate d-block"
+                                style="font-size: 0.7rem;">
+                                Almacén / Sucursal
+                            </label>
+                            <select id="almacen_select" class="form-select form-select-sm rounded-3 shadow-sm"
+                                <?= ($almacen_sesion != 0) ? 'disabled' : '' ?>>
+                                <?php if ($almacen_sesion == 0): ?>
+                                    <option value="0">Todas las sucursales</option>
+                                <?php endif; ?>
 
-                        <select id="almacen_select" class="form-select ios-input" <?= ($almacen_sesion != 0) ? 'disabled' : '' ?>>
+                                <?php if (isset($listaAlmacenes)): ?>
+                                    <?php foreach ($listaAlmacenes as $alm): ?>
+                                        <option value="<?= $alm['id'] ?>" <?= ($almacen_sesion == $alm['id']) ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($alm['nombre'], ENT_QUOTES, 'UTF-8') ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </select>
 
-                            <?php if ($almacen_sesion == 0): ?>
-                                <option value="0">🌐 Todas las Sucursales</option>
+                            <?php if ($almacen_sesion != 0): ?>
+                                <input type="hidden" id="almacen" value="<?= $almacen_sesion ?>">
                             <?php endif; ?>
+                        </div>
 
-                            <?php if (isset($listaAlmacenes))
-                                foreach ($listaAlmacenes as $alm): ?>
-                                    <option value="<?= $alm['id'] ?>" <?= ($almacen_sesion == $alm['id']) ? 'selected' : '' ?>>
-                                        📍 <?= $alm['nombre'] ?>
-                                    </option>
-                                <?php endforeach; ?>
+                        <!-- Chofer -->
+                        <div class="col-6 col-sm-6 col-md-4 col-lg-3 col-xl">
+                            <label for="chofer"
+                                class="small fw-semibold text-body-secondary text-uppercase mb-1 d-block"
+                                style="font-size: 0.7rem;">Chofer</label>
+                            <input type="text" id="chofer" class="form-control form-control-sm rounded-3 shadow-sm"
+                                placeholder="Nombre...">
+                        </div>
 
-                        </select>
+                        <!-- Ayudante -->
+                        <div class="col-6 col-sm-6 col-md-4 col-lg-4 col-xl">
+                            <label for="ayudante"
+                                class="small fw-semibold text-body-secondary text-uppercase mb-1 d-block"
+                                style="font-size: 0.7rem;">Ayudante</label>
+                            <input type="text" id="ayudante" class="form-control form-control-sm rounded-3 shadow-sm"
+                                placeholder="Nombre...">
+                        </div>
 
-                        <!-- 🔥 hidden SI está bloqueado -->
-                        <?php if ($almacen_sesion != 0): ?>
-                            <input type="hidden" id="almacen" value="<?= $almacen_sesion ?>">
-                        <?php endif; ?>
+                        <!-- Estado -->
+                        <div class="col-12 col-sm-6 col-md-4 col-lg-4 col-xl">
+                            <label for="estado"
+                                class="small fw-semibold text-body-secondary text-uppercase mb-1 d-block"
+                                style="font-size: 0.7rem;">Estado</label>
+                            <select id="estado" class="form-select form-select-sm rounded-3 shadow-sm">
+                                <option value="">Todos</option>
+                                <option value="PENDIENTE">Pendiente</option>
+                                <option value="FINALIZADO">Finalizado</option>
+                            </select>
+                        </div>
 
-                    </div>
-                    <div class="col-md-2">
-                        <label class="small fw-bold text-body-secondary">Chofer</label>
-                        <input type="text" id="chofer" class="form-control ios-input">
-                    </div>
-
-                    <div class="col-md-2">
-                        <label class="small fw-bold text-body-secondary">Ayudante</label>
-                        <input type="text" id="ayudante" class="form-control ios-input">
-                    </div>
-
-                    <div class="col-md-2">
-                        <label class="small fw-bold text-body-secondary">Estado</label>
-                        <select id="estado" class="form-select ios-input">
-                            <option value="">Todos</option>
-                            <option value="PENDIENTE">Pendiente</option>
-                            <option value="FINALIZADO">Finalizado</option>
-                        </select>
-                    </div>
-
-                    <div class="col-md-2">
-                        <button type="button" onclick="AppLogistica.cargar()" class="btn btn-primary w-100 fw-bold">
-                            Consultar
-                        </button>
-                    </div>
-
-                </form>
-            </div>
-
-            <!-- RESUMEN PERSONAL -->
-            <div class="glass-card p-4 mb-4">
-                <h6 class="fw-bold mb-3">Viajes por Personal</h6>
-                <div class="table-responsive">
-                    <table class="table align-middle">
-                        <thead>
-                            <tr>
-                                <th>Empleado</th>
-                                <th>Almacen</th>
-                                <th>Total Viajes</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla_personal"></tbody>
-                    </table>
+                        <!-- Botón Consultar -->
+                        <div class="col-12 col-md-12 col-lg-4 col-xl-auto d-grid">
+                            <button type="button" onclick="AppLogistica.cargar()"
+                                class="btn btn-sm btn-primary rounded-3 shadow-sm fw-semibold px-3 text-nowrap">
+                                <i class="bi bi-search me-1"></i> Consultar
+                            </button>
+                        </div>
+                    </form>
                 </div>
-            </div>
 
-            <!-- VIAJES -->
-            <div class="glass-card p-4">
-                <h6 class="fw-bold mb-3">Listado de Viajes</h6>
-
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle">
-                        <thead>
-                            <tr>
-                                <th>Almacen</th>
-                                <th>Folio</th>
-                                <th>Fecha</th>
-                                <th>Chofer</th>
-                                <th>Ayudantes</th>
-                                <th>Unidad</th>
-                                <th>Estado</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla_viajes"></tbody>
-                    </table>
+                <!-- RESUMEN PERSONAL -->
+                <div class="glass-card p-3 p-md-4 mb-4 rounded-4">
+                    <h6 class="fw-bold mb-3">Viajes por Personal</h6>
+                    <div class="table-responsive tabla-scroll-contenedor" style="max-height: 280px;">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="sticky-top bg-body-tertiary z-1">
+                                <tr>
+                                    <th>Empleado</th>
+                                    <th>Almacén</th>
+                                    <th>Total Viajes</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla_personal"></tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
 
+                <!-- VIAJES -->
+                <div class="glass-card p-3 p-md-4 rounded-4">
+                    <h6 class="fw-bold mb-3">Listado de Viajes</h6>
+                    <div class="table-responsive tabla-scroll-contenedor" style="max-height: 450px;">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="sticky-top bg-body-tertiary z-1">
+                                <tr>
+                                    <th>Almacén</th>
+                                    <th>Folio</th>
+                                    <th>Fecha</th>
+                                    <th>Chofer</th>
+                                    <th>Ayudantes</th>
+                                    <th>Unidad</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla_viajes"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
         </div>
     </main>
 

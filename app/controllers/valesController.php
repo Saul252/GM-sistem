@@ -100,6 +100,41 @@ switch ($action) {
         }
 
         exit;
+    case 'obtenerValePorCodigo':
+
+        while (ob_get_level())
+            ob_end_clean();
+
+        header('Content-Type: application/json; charset=utf-8');
+
+        try {
+
+            $cupon = ($_GET['cupon'] ?? 0);
+
+            if ($cupon <= 0) {
+                throw new Exception("ID inválido");
+            }
+
+            $vale = $valesModel->obtenerValePorCodigo($cupon);
+
+            if (!$vale) {
+                throw new Exception("El vale no existe");
+            }
+
+            echo json_encode([
+                'status' => 'success',
+                'data' => $vale
+            ]);
+
+        } catch (Exception $e) {
+
+            echo json_encode([
+                'status' => 'error',
+                'message' => $e->getMessage()
+            ]);
+        }
+
+        exit;
 
 
     // ========================================

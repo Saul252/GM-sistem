@@ -376,9 +376,9 @@ error_reporting(E_ALL);
                                     Conversión de unidades y costos
                                 </small>
                             </div>
-                            <div class="table-responsive">
-                                <table class="table table-sm align-middle mb-0" id="tablaConversion">
-                                    <thead class="small text-body-secondary text-uppercase">
+                            <div class="table-responsive tabla-scroll-conversion" style="max-height: 300px;">
+                                <table class="table table-sm table-hover align-middle mb-0" id="tablaConversion">
+                                    <thead class="small text-body-secondary text-uppercase sticky-top">
                                         <tr>
                                             <th class="ps-3 py-2 fw-medium border-0">Producto</th>
                                             <th class="py-2 fw-medium border-0">Cant. solicitada</th>
@@ -1370,77 +1370,75 @@ error_reporting(E_ALL);
                     const cantMayoreo = Math.floor(cantidad);
                     const cantSueltas = ((cantidad - cantMayoreo) * factor);
 
-                    // ✅ FIX: <tr> y data-index SIN espacios
                     html += `
-            <tr class="fila-item" data-index="${index}">
-                <td>
-                    <input type="hidden" name="items[${index}][producto_id]" value="${i.producto_id}">
-                    <input type="hidden" class="h-factor" value="${factor}">
-                    <input type="hidden" value="${almacen_id2}" class="i-almacen-id">
-                    <div class="fw-bold text-dark">${i.producto_nombre}</div>
-                    <small class="text-body-secondary d-block">1 ${uRep} = ${factor} ${uBase}</small>
-                </td>
+    <tr class="fila-item text-uppercase" data-index="${index}">
+        <td>
+            <input type="hidden" name="items[${index}][producto_id]" value="${i.producto_id}">
+            <input type="hidden" class="h-factor" value="${factor}">
+            <input type="hidden" value="${almacen_id2}" class="i-almacen-id">
+            <div class="fw-bold  text-uppercase">${i.producto_nombre}</div>
+            <small class="text-body-secondary d-block text-uppercase">1 ${uRep} = ${factor} ${uBase}</small>
+        </td>
 
-                <td>
-                    <div class="fw-bold">${cantidadSolicitada} ${uRep}</div>
-                    <input type="hidden" class="i-mayoreo" value="${cantMayoreo}" readonly>
-                    <input type="hidden" class="i-sueltas" value="${cantSueltas}" readonly>
-                </td>
+        <td>
+            <div class="fw-bold text-uppercase">${cantidadSolicitada} ${uRep}</div>
+            <input type="hidden" class="i-mayoreo" value="${cantMayoreo}" readonly>
+            <input type="hidden" class="i-sueltas" value="${cantSueltas}" readonly>
+        </td>
 
-                <td>
-                    <label class="form-label small text-success fw-semibold mb-1">Llegado</label>
-                    <input type="number"
-                           id="llegado_${index}"
-                           class="form-control form-control-sm border-success shadow-sm i-llegado"
-                           name="items[${index}][cantidad_llegado]"
-                           value="${cantidadSolicitada}"
-                           step=".00001"
-                           min="0"
-                           oninput="recalcularFila(${index})">
-                    <input type="hidden"
-                           id="faltante_${index}"
-                           class="i-faltante"
-                           name="items[${index}][cantidad_faltante]"
-                           value="0"
-                           step=".00001"
-                           min="0">
-                    <input type="hidden"
-                           name="items[${index}][cantidad_excedente]"
-                           class="i-excedente"
-                           value="0"
-                           min="0"
-                           step="0.0001">
-                </td>
+        <td>
+            <label class="form-label small text-success fw-semibold mb-1 text-uppercase">Llegado</label>
+            <input type="number"
+                   id="llegado_${index}"
+                   class="form-control form-control-sm border-success shadow-sm i-llegado"
+                   name="items[${index}][cantidad_llegado]"
+                   value="${cantidadSolicitada}"
+                   step=".00001"
+                   min="0"
+                   oninput="recalcularFila(${index})">
+            <input type="hidden"
+                   id="faltante_${index}"
+                   class="i-faltante"
+                   name="items[${index}][cantidad_faltante]"
+                   value="0"
+                   step=".00001"
+                   min="0">
+            <input type="hidden"
+                   name="items[${index}][cantidad_excedente]"
+                   class="i-excedente"
+                   value="0"
+                   min="0"
+                   step="0.0001">
+        </td>
 
-                <td>
-                    <label class="small text-body-secondary fw-bold">Costo Total Renglón</label>
-                    <div class="input-group input-group-sm">
-                        <span class="input-group-text">$</span>
-                        <input type="number" step="0.001"
-                               class="form-control i-costo-total"
-                               placeholder="0.00" required
-                               value="${costo}"
-                               oninput="recalcularFila(${index})">
-                    </div>
-                    <input type="hidden" class="h-precio-lote">
-                    <div class="mt-1" style="font-size:0.75rem">
-                        Cost. Unit: <span class="s-precio-lote fw-bold text-secondary">$ 0.00</span>
-                    </div>
-                </td>
+        <td>
+            <label class="small text-body-secondary fw-bold text-uppercase">Costo Total Renglón</label>
+            <div class="input-group input-group-sm">
+                <span class="input-group-text">$</span>
+                <input type="number" step="0.001"
+                       class="form-control i-costo-total"
+                       placeholder="0.00" required
+                       value="${costo}"
+                       oninput="recalcularFila(${index})">
+            </div>
+            <input type="hidden" class="h-precio-lote">
+            <div class="mt-1 text-uppercase" style="font-size:0.75rem">
+                Cost. Unit: <span class="s-precio-lote fw-bold text-secondary">$ 0.00</span>
+            </div>
+        </td>
 
-                <td class="text-end bg-light-subtle">
-                    <div class="h5 mb-0 fw-bold text-primary s-total-piezas">0</div>
-                    <small class="text-body-secondary umedida">${cantMayoreo >= 1 ? uRep : uBase}</small>
-                    <div>
-                        <small class="mb-0 text-danger s-faltantes-piezas"></small>
-                        <small class="mb-0 text-success s-exedentes-piezas"></small>
-                        <small class="mb-0 text-dark s-unidad-piezas"></small>
-                        <input type="hidden" class="h-total-piezas">
-                    </div>
-                </td>
-            </tr>`;
+        <td class="text-end bg-light-subtle">
+            <div class="h5 mb-0 fw-bold text-primary s-total-piezas">0</div>
+            <small class="text-body-secondary umedida text-uppercase">${cantMayoreo >= 1 ? uRep : uBase}</small>
+            <div>
+                <small class="mb-0 text-danger s-faltantes-piezas text-uppercase"></small>
+                <small class="mb-0 text-success s-exedentes-piezas text-uppercase"></small>
+                <small class="mb-0  s-unidad-piezas text-uppercase"></small>
+                <input type="hidden" class="h-total-piezas">
+            </div>
+        </td>
+    </tr>`;
                 });
-
                 $('#tablaConversion tbody').html(html);
 
                 $('.fila-item').each(function (idx) {
