@@ -46,8 +46,8 @@ $modulos = [
             ['id' => 'transmutaciones', 'url' => '/cfsistem/app/controllers/transmutacionesController.php', 'icon' => 'bi-arrow-repeat', 'label' => 'Conversiones', 'active' => ($archivoActual == 'transmutacionesController.php'), 'color' => '#6f42c1'],
             ['id' => 'historialLotes', 'url' => '/cfsistem/app/controllers/lotesHistorialController.php', 'icon' => 'bi-clock-history', 'label' => 'Historial de Lotes', 'active' => ($archivoActual == 'lotesHistorialController.php'), 'color' => '#6f42c1'],
             ['id' => 'comprasHistorial', 'url' => '/cfsistem/app/controllers/comprasHistorialController.php', 'icon' => 'bi-collection', 'label' => 'Historial de Compras', 'active' => ($archivoActual == 'comprasHistorialController.php'), 'color' => '#6f42c1'],
-            ['id' => 'vales', 'url' => '/cfsistem/app/controllers/valesController.php', 'icon' => 'bi-coupon', 'class' => 'text-dark', 'label' => 'Vales', ($archivoActual == 'valesController.php'), 'color' => '#6f42c1'],
-            ['id' => 'ofertas', 'url' => '/cfsistem/app/controllers/ofertasController.php', 'icon' => 'bi-badge-ad', 'class' => 'text-dark', 'label' => 'Ofertas', ($archivoActual == 'ofertasController.php'), 'color' => '#6f42c1'],
+            ['id' => 'vales', 'url' => '/cfsistem/app/controllers/valesController.php', 'icon' => 'bi-coupon', 'class' => 'text-dark', 'label' => 'Vales', 'active' => ($archivoActual == 'valesController.php'), 'color' => '#6f42c1'],
+            ['id' => 'ofertas', 'url' => '/cfsistem/app/controllers/ofertasController.php', 'icon' => 'bi-badge-ad', 'class' => 'text-dark', 'label' => 'Ofertas', 'active' => ($archivoActual == 'ofertasController.php'), 'color' => '#6f42c1'],
 
         ]
     ],
