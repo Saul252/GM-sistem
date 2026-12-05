@@ -208,6 +208,15 @@
                             </select>
                         </div>
 
+                        <!-- Selector de unidad de medida -->
+                        <div class="mb-3">
+                            <label class="form-label small text-uppercase fw-bold text-body-secondary">Unidad de
+                                medida</label>
+                            <select id="unidad_crear" class="form-select" disabled>
+                                <option value="">Seleccione producto primero...</option>
+                            </select>
+                        </div>
+
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label
@@ -256,20 +265,22 @@
                     <div class="modal-body p-4">
                         <div class="mb-3">
                             <label class="form-label small text-uppercase fw-bold text-body-secondary">Almacén</label>
-                            <select id="almacen_id_editar" class="form-select" required>
-                                <option value="">Seleccione almacén...</option>
-                                <?php if (!empty($listaAlmacenes)): ?>
-                                    <?php foreach ($listaAlmacenes as $a): ?>
-                                        <option value="<?= $a['id'] ?>"><?= htmlspecialchars($a['nombre']) ?></option>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </select>
+                            <input id="almacen_id_editar" type="hidden" value="1">
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label small text-uppercase fw-bold text-body-secondary">Producto</label>
                             <select name="producto_id" id="buscadorProductosEditar" class="form-select" required>
                                 <option value="">Seleccione almacén o producto...</option>
+                            </select>
+                        </div>
+
+                        <!-- Selector de unidad de medida -->
+                        <div class="mb-3">
+                            <label class="form-label small text-uppercase fw-bold text-body-secondary">Unidad de
+                                medida</label>
+                            <select id="unidad_editar" class="form-select" disabled>
+                                <option value="">Seleccione producto primero...</option>
                             </select>
                         </div>
 
@@ -317,10 +328,84 @@
         let modalCrearInstance;
         let modalEditarInstance;
 
+        /* =====================================================================
+           FUNCIONES DE MEDIDA
+           Usan data-um (unidad base, factor 1), data-ur (unidad reporte, factor = data-factor)
+           ===================================================================== */
+
         /**
-         * Carga productos desde accesoController para un almacén y rellena el <select> indicado.
-         * Si se pasa productoSeleccionadoId, lo deja marcado al terminar.
+         * Rellena el <select> de medida con máximo 2 opciones:
+         *   1) Unidad base     -> data-um,  factor = 1
+         *   2) Unidad reporte  -> data-ur,  factor = data-factor
+         * Si ur es vacío o igual a um, solo se muestra la base.
          */
+        function poblarSelectMedida($selectProducto, $selectMedida, idSeleccionado = null) {
+            const $opt = $selectProducto.find('option:selected');
+            $selectMedida.empty();
+
+            if (!$opt.length || !$opt.val()) {
+                $selectMedida
+                    .append(new Option('Seleccione producto primero...', '', true, true))
+                    .prop('disabled', true);
+                return;
+            }
+
+            const ds = $opt[0].dataset || {};
+            const um = (ds.um || 'Unidad').trim() || 'Unidad';
+            const ur = (ds.ur || '').trim();
+            const factor = parseFloat(ds.factor) || 1;
+
+            // Opción 1: unidad base (factor 1)
+            $selectMedida.append(
+                $('<option>')
+                    .val('base')
+                    .text(um)
+                    .attr('data-tipo', 'base')
+                    .attr('data-factor', 1)
+            );
+
+            // Opción 2: unidad reporte (solo si existe y es distinta a la base)
+            if (ur && ur !== um) {
+                $selectMedida.append(
+                    $('<option>')
+                        .val('reporte')
+                        .text(ur)
+                        .attr('data-tipo', 'reporte')
+                        .attr('data-factor', factor)
+                );
+            }
+
+            $selectMedida.prop('disabled', false);
+
+            // Selección por defecto / restaurada
+            if (idSeleccionado != null && $selectMedida.find('option[value="' + idSeleccionado + '"]').length) {
+                $selectMedida.val(String(idSeleccionado));
+            } else {
+                $selectMedida.val('base');
+            }
+        }
+
+        function obtenerFactorMedida($selectMedida) {
+            const $opt = $selectMedida.find('option:selected');
+            if (!$opt.length) return 1;
+            const f = parseFloat($opt.attr('data-factor'));
+            return isNaN(f) || f === 0 ? 1 : f;
+        }
+
+        /**
+         * cantidad_enviar = cantidad * factor
+         *   - base:    factor = 1            -> cantidad * 1
+         *   - reporte: factor = data-factor  -> cantidad * factor
+         */
+        function cantidadParaEnviar(cantidad, $selectMedida) {
+            const factor = obtenerFactorMedida($selectMedida);
+            return cantidad * factor;
+        }
+
+        /* =====================================================================
+           CARGA DE PRODUCTOS
+           ===================================================================== */
+
         async function cargarProductosPorAlmacen(almacenId, selectorDestino, productoSeleccionadoId = null) {
             const $select = $(selectorDestino);
             if (!almacenId) {
@@ -379,15 +464,15 @@
             $select.trigger('change');
         }
 
-        // Alias para mantener compatibilidad con tu nombre previo en edición
         async function recargarProductosEditar(productoSeleccionadoId = null) {
             const id = $('#almacen_id_editar').val();
             await cargarProductosPorAlmacen(id, '#buscadorProductosEditar', productoSeleccionadoId);
         }
 
-        /**
-         * Consulta listar o buscar en ofertasController y actualiza la tabla.
-         */
+        /* =====================================================================
+           TABLA DE OFERTAS
+           ===================================================================== */
+
         async function cargarTablaOfertas(termino = '') {
             const q = (termino || '').trim();
             const url = q !== ''
@@ -403,9 +488,10 @@
             tablaOfertas.draw();
         }
 
-        /**
-         * Abre el modal de edición y precarga los datos de la oferta.
-         */
+        /* =====================================================================
+           EDITAR / ELIMINAR
+           ===================================================================== */
+
         async function abrirModalEditarOferta(id) {
             try {
                 const r = await fetch(`${baseUrlOfertas}?action=obtener&id=${encodeURIComponent(id)}`);
@@ -420,7 +506,6 @@
                 $('#editar_descuento').val(o.descuento);
                 $('#editar_cantidad').val(o.cantidad);
 
-                // Si no hay almacén seleccionado aún, usar el primero disponible para cargar el catálogo
                 let almacenId = $('#almacen_id_editar').val();
                 if (!almacenId && $('#almacen_id_editar option[value!=""]').length) {
                     almacenId = $('#almacen_id_editar option[value!=""]').first().val();
@@ -429,11 +514,13 @@
 
                 await recargarProductosEditar(o.producto_id);
 
-                // Si el producto_id no estaba en ese almacén, agregar opción directa para no perder el valor
                 if (!$('#buscadorProductosEditar option[value="' + o.producto_id + '"]').length && o.producto_id) {
                     const textoProd = o.producto ? `${o.producto} (ID: ${o.producto_id})` : `Producto #${o.producto_id}`;
                     $('#buscadorProductosEditar').append(new Option(textoProd, o.producto_id, true, true)).trigger('change');
                 }
+
+                // Poblar el select de medida según el producto cargado (queda en base por defecto)
+                poblarSelectMedida($('#buscadorProductosEditar'), $('#unidad_editar'));
 
                 modalEditarInstance.show();
             } catch (err) {
@@ -442,9 +529,6 @@
             }
         }
 
-        /**
-         * Elimina una oferta tras confirmar con SweetAlert2.
-         */
         async function eliminarOferta(id) {
             const confirmResult = await Swal.fire({
                 title: `¿Eliminar oferta #${id}?`,
@@ -483,6 +567,10 @@
             }
         }
 
+        /* =====================================================================
+           DOCUMENT READY
+           ===================================================================== */
+
         $(document).ready(function () {
             modalCrearInstance = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCrearOferta'));
             modalEditarInstance = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditarOferta'));
@@ -498,6 +586,25 @@
                 dropdownParent: $('#modalEditarOferta'),
                 width: '100%'
             });
+
+            /* -----------------------------------------------------------------
+               Actualizar el select de medida al elegir / limpiar producto
+               ----------------------------------------------------------------- */
+            $('#buscadorProductosCrear')
+                .on('select2:select', function () {
+                    poblarSelectMedida($(this), $('#unidad_crear'));
+                })
+                .on('select2:unselect', function () {
+                    poblarSelectMedida($(this), $('#unidad_crear'));
+                });
+
+            $('#buscadorProductosEditar')
+                .on('select2:select', function () {
+                    poblarSelectMedida($(this), $('#unidad_editar'));
+                })
+                .on('select2:unselect', function () {
+                    poblarSelectMedida($(this), $('#unidad_editar'));
+                });
 
             tablaOfertas = $('#tablaOfertas').DataTable({
                 language: {
@@ -560,10 +667,8 @@
                 }
             });
 
-            // Carga inicial usando action=listar
             cargarTablaOfertas();
 
-            // Búsqueda usando action=buscar
             let searchTimer;
             $('#f_buscar_oferta').on('keyup', function () {
                 clearTimeout(searchTimer);
@@ -578,16 +683,25 @@
                 cargarTablaOfertas('');
             });
 
-            // Abrir modal crear
+            // Abrir modal crear (resetear también el select de medida)
             $('#btnAbrirModalCrear').on('click', function () {
                 $('#formCrearOferta')[0].reset();
-                $('#buscadorProductosCrear').empty().append(new Option("Seleccione almacén primero...", "", true, true)).prop('disabled', true).trigger('change');
+                $('#buscadorProductosCrear')
+                    .empty()
+                    .append(new Option("Seleccione almacén primero...", "", true, true))
+                    .prop('disabled', true)
+                    .trigger('change');
+                $('#unidad_crear')
+                    .empty()
+                    .append(new Option('Seleccione producto primero...', '', true, true))
+                    .prop('disabled', true);
                 modalCrearInstance.show();
             });
 
             // Cambio de almacén en modal crear
-            $('#almacen_id_crear').on('change', function () {
-                cargarProductosPorAlmacen($(this).val(), '#buscadorProductosCrear');
+            $('#almacen_id_crear').on('change', async function () {
+                await cargarProductosPorAlmacen($(this).val(), '#buscadorProductosCrear');
+                poblarSelectMedida($('#buscadorProductosCrear'), $('#unidad_crear'));
             });
 
             // Cambio de almacén en modal editar
@@ -595,7 +709,10 @@
                 recargarProductosEditar();
             });
 
-            // Enviar formulario crear oferta
+            /* -----------------------------------------------------------------
+               SUBMIT CREAR
+               cantidad_enviar = cantidad * factor
+               ----------------------------------------------------------------- */
             $('#formCrearOferta').on('submit', async function (e) {
                 e.preventDefault();
                 const btn = document.getElementById('btnGuardarOferta');
@@ -604,8 +721,17 @@
                 btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Guardando...';
 
                 try {
+                    const $cant = $('#crear_cantidad');
+                    const cantOriginal = $cant.val();
+                    const cantNum = parseFloat(cantOriginal) || 0;
+                    const cantEnviar = cantidadParaEnviar(cantNum, $('#unidad_crear'));
+                    $cant.val(cantEnviar.toFixed(4));
+
                     const formData = new FormData(this);
                     formData.append('action', 'guardar');
+
+                    // Restaurar el valor visual original
+                    $cant.val(cantOriginal);
 
                     const r = await fetch(baseUrlOfertas, {
                         method: 'POST',
@@ -631,7 +757,10 @@
                 }
             });
 
-            // Enviar formulario editar oferta
+            /* -----------------------------------------------------------------
+               SUBMIT EDITAR
+               cantidad_enviar = cantidad * factor
+               ----------------------------------------------------------------- */
             $('#formEditarOferta').on('submit', async function (e) {
                 e.preventDefault();
                 const btn = document.getElementById('btnActualizarOferta');
@@ -640,8 +769,17 @@
                 btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Actualizando...';
 
                 try {
+                    const $cant = $('#editar_cantidad');
+                    const cantOriginal = $cant.val();
+                    const cantNum = parseFloat(cantOriginal) || 0;
+                    const cantEnviar = cantidadParaEnviar(cantNum, $('#unidad_editar'));
+                    $cant.val(cantEnviar.toFixed(4));
+
                     const formData = new FormData(this);
                     formData.append('action', 'actualizar');
+
+                    // Restaurar el valor visual original
+                    $cant.val(cantOriginal);
 
                     const r = await fetch(baseUrlOfertas, {
                         method: 'POST',

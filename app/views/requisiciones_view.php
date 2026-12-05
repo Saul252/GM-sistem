@@ -186,12 +186,12 @@
 
                 <!-- Encabezado de la Página -->
                 <div class="page-header-gradient d-flex justify-content-between align-items-center p-2">
-                    <div>
-                        <h4 class="fw-bold mb-1 text-white d-flex align-items-center">
-                            <i class="bi bi-cart-check-fill me-2 fs-3"></i> Remisiones
-                        </h4>
-
-                    </div>
+                    <h4 class="fw-bold mb-0 text-white d-flex align-items-center">
+                        <i class="bi bi-cart-check-fill me-2 fs-3"></i> Remisiones
+                    </h4>
+                    <button type="button" class="btn btn-danger" onclick="verProductosEnOferta()">
+                        <i class="bi bi-tags me-1"></i> Ofertas
+                    </button>
                 </div>
 
                 <div class="p-2">
@@ -384,10 +384,11 @@
                                             <!-- Izquierda: ícono + título + subtítulo + badge -->
                                             <div class="d-flex align-items-center">
 
-                                                <div class="venta-icono-total me-2"
-                                                    style="width:28px;height:28px;font-size:0.8rem;display:flex;align-items:center;justify-content:center;border-radius:8px;">
-                                                    <i class="bi bi-receipt-cutoff"></i>
-                                                </div>
+                                                <button type="button"
+                                                    class="btn btn-primary d-flex align-items-center gap-2 px-3 border-0"
+                                                    onclick="abrirModalLeerVale()">
+                                                    <i class="bi bi-upc-scan"></i> ver
+                                                </button>
 
                                                 <div>
                                                     <h6 class="fw-bold mb-0" style="font-size:0.82rem;">
@@ -419,6 +420,7 @@
                                                     style="font-size:0.6rem;">
                                                     Monto Total
                                                 </p>
+
 
                                                 <div id="costoTotalCompraEditar"
                                                     class="fw-black text-success tracking-tight"
@@ -479,6 +481,9 @@
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <?php require_once __DIR__ . '/ventasModales/modalIframe.php'; ?>
+    <?php require_once __DIR__ . '/ventasModales/valeModal.php'; ?>
+    <?php require_once __DIR__ . '/ventasModales/leerValesModal.php'; ?>
+    <?php require_once __DIR__ . '/ventasModales/promosModal.php'; ?>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             recargarProductosEditar();
@@ -1158,24 +1163,28 @@
                             popup: 'rounded-4 border-0 shadow-lg bg-body text-body'
                         }
                     })
-                        .then((result) => {
-                            let url = '', titulo = '', tipo = 'normal';
+                    then(async (result) => {
+                        let url = '', titulo = '', tipo = 'normal';
 
-                            if (result.isConfirmed) {
-                                url = `/cfsistem/app/backend/ventas/ticket_venta.php?id=${res.id_venta}`;
-                                titulo = 'Ticket Térmico';
-                                tipo = 'ticket';
-                            } else if (result.isDenied) {
-                                url = `/cfsistem/app/backend/ventas/ticketFormal.php?id=${res.id_venta}`;
-                                titulo = 'Remisión';
-                            }
+                        if (result.isConfirmed) {
+                            url = `/cfsistem/app/backend/ventas/ticket_venta.php?id=${res.id_venta}`;
+                            titulo = 'Ticket Térmico';
+                            tipo = 'ticket';
+                        } else if (result.isDenied) {
+                            url = `/cfsistem/app/backend/ventas/ticketFormal.php?id=${res.id_venta}`;
+                            titulo = 'Remisión';
+                        }
 
-                            if (url !== '') {
-                                VisorCP.abrir(url, titulo, { tipo, alCerrar: () => location.reload() });
-                            } else {
-                                location.reload();
-                            }
-                        });
+                        if (url !== '') {
+                            VisorCP.abrir(url, titulo, {
+                                tipo,
+                                alCerrar: lanzarEvaluacionVale
+                            });
+                        } else {
+                            // Eligió "Cerrar": también se evalúan las ofertas
+                            await lanzarEvaluacionVale();
+                        }
+                    });
                 } else {
                     Swal.fire({
                         title: 'Error',

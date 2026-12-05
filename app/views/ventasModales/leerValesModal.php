@@ -115,9 +115,7 @@
                     <button class="btn btn-primary" type="button" id="leerVale_btnBuscar">
                         <i class="bi bi-search"></i>
                     </button>
-                    <div id="contendedor">
 
-                    </div>
                 </div>
 
                 <div id="leerVale_resultado" class="vale-resultado">
@@ -128,6 +126,9 @@
             </div>
 
             <div class="modal-footer bg-body-tertiary">
+                <div id="contendedor">
+
+                </div>
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>
@@ -332,7 +333,7 @@
                     <div class="rv-monto">${esc(fmtMoney(monto))}</div>
                     <div class="rv-codigo">${esc(vale.codigo_cupon || codigo)}</div>
                     <small class="mt-2">Vence: ${fmtFecha(vale.fecha_expiracion)}</small>
-                    ${vale.observaciones ? `<small class="mt-1 opacity-75">${esc(vale.observaciones)}</small>` : ''}`);
+                    `);
 
                 if (activo && vale.id) {
                     inyectarBotonUsar(vale.id);

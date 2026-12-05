@@ -11,8 +11,8 @@ class OfertaModel
     // Listar todas las ofertas
     public function listar()
     {
-        $sql = "SELECT o.id, o.producto_id, o.descuento, o.cantidad, p.nombre AS producto
-                FROM ofertas o
+        $sql = "SELECT o.id, o.producto_id, o.descuento, o.cantidad, p.nombre AS producto, p.unidad_medida as um,p.unidad_reporte as ur,p.factor_conversion as factor
+        FROM ofertas o
                 LEFT JOIN productos p ON p.id = o.producto_id
                 ORDER BY o.id DESC";
         $res = $this->db->query($sql);

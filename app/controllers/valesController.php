@@ -7,12 +7,15 @@ if (session_status() === PHP_SESSION_NONE) {
 
 ob_start();
 
+require_once __DIR__ . '/../controllers/LayoutController.php';
+
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
 require_once __DIR__ . '/../models/valesModel.php';
 
 $valesModel = new ValesModel($conexion);
-
+$paginaActual = 'vales';
+protegerPagina('vales');
 // ========================================
 // ACTION
 // ========================================
@@ -447,15 +450,13 @@ switch ($action) {
 
     default:
 
-        while (ob_get_level())
-            ob_end_clean();
 
-        header('Content-Type: application/json');
+        $almacen_sesion = $_SESSION['almacen_id'] ?? 0;
 
-        echo json_encode([
-            'status' => 'error',
-            'message' => 'Acción no válida'
-        ]);
+
+        require_once __DIR__ . '/../views/vales_view.php';
+
+
 
         exit;
 }

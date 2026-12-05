@@ -1,257 +1,11 @@
-<!-- ============================================================= -->
-<!-- MODAL CREAR VALE — monto fijo en pesos (sin porcentaje)       -->
-<!-- ============================================================= -->
-<style>
-    #modalCrearVale .modal-content {
-        border: 1px solid var(--bs-border-color);
-        border-radius: 1rem;
-        overflow: hidden;
-        box-shadow: 0 1rem 3rem rgba(0, 0, 0, .35);
-    }
-
-    #modalCrearVale .modal-header {
-        background: linear-gradient(135deg, #198754, #146c43);
-        color: #fff;
-        border: 0;
-        padding: 1rem 1.25rem;
-    }
-
-    #modalCrearVale .modal-header .icono {
-        width: 2.5rem;
-        height: 2.5rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        background: rgba(255, 255, 255, .18);
-        border-radius: .75rem;
-        font-size: 1.2rem;
-    }
-
-    #modalCrearVale .modal-body {
-        padding: 1.25rem;
-    }
-
-    #modalCrearVale .form-label {
-        font-size: .75rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: .04em;
-        color: var(--bs-secondary-color);
-        margin-bottom: .35rem;
-    }
-
-    #modalCrearVale .form-control,
-    #modalCrearVale .input-group-text {
-        background-color: var(--bs-tertiary-bg);
-        border-color: var(--bs-border-color);
-        color: var(--bs-body-color);
-    }
-
-    #modalCrearVale .form-control:focus {
-        background-color: var(--bs-body-bg);
-        border-color: #198754;
-        box-shadow: 0 0 0 .2rem rgba(25, 135, 84, .25);
-    }
-
-    #modalCrearVale .form-control[readonly] {
-        opacity: .9;
-    }
-
-    #modalCrearVale .input-group-text.vale-money {
-        background-color: var(--bs-success-bg-subtle);
-        border-color: var(--bs-success-border-subtle);
-        color: var(--bs-success-text-emphasis);
-        font-weight: 700;
-    }
-
-    #modalCrearVale #vale_monto {
-        color: var(--bs-success-text-emphasis);
-        font-weight: 700;
-        font-size: 1.1rem;
-    }
-
-    #modalCrearVale .vale-nota {
-        display: flex;
-        gap: .6rem;
-        align-items: flex-start;
-        padding: .7rem .9rem;
-        border-radius: .75rem;
-        font-size: .82rem;
-        background: var(--bs-info-bg-subtle);
-        border: 1px solid var(--bs-info-border-subtle);
-        color: var(--bs-info-text-emphasis);
-    }
-
-    #modalCrearVale .modal-footer {
-        border-top: 1px solid var(--bs-border-color);
-        background: var(--bs-tertiary-bg);
-        padding: .85rem 1.25rem;
-    }
-
-    /* Vista previa tipo boleto */
-    .vale-preview {
-        position: relative;
-        height: 100%;
-        min-height: 150px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        padding: 1rem;
-        border-radius: .9rem;
-        border: 2px dashed var(--bs-success-border-subtle);
-        background: var(--bs-success-bg-subtle);
-        color: var(--bs-success-text-emphasis);
-    }
-
-    .vale-preview::before,
-    .vale-preview::after {
-        content: '';
-        position: absolute;
-        top: 50%;
-        width: 1.1rem;
-        height: 1.1rem;
-        border-radius: 50%;
-        background: var(--bs-body-bg);
-        border: 2px dashed var(--bs-success-border-subtle);
-        transform: translateY(-50%);
-    }
-
-    .vale-preview::before {
-        left: -.65rem;
-    }
-
-    .vale-preview::after {
-        right: -.65rem;
-    }
-
-    .vale-preview .pv-titulo {
-        font-size: .65rem;
-        letter-spacing: .2em;
-        font-weight: 700;
-        opacity: .8;
-    }
-
-    .vale-preview .pv-monto {
-        font-size: 2.2rem;
-        font-weight: 800;
-        line-height: 1.1;
-        margin: .25rem 0;
-    }
-
-    .vale-preview .pv-codigo {
-        font-family: 'Courier New', monospace;
-        font-size: .78rem;
-        font-weight: 700;
-        word-break: break-all;
-        opacity: .85;
-    }
-</style>
-
-<div class="modal fade" id="modalCrearVale" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title d-flex align-items-center gap-2 mb-0">
-                    <span class="icono"><i class="bi bi-ticket-perforated"></i></span>
-                    <span>
-                        Generar vale de descuento
-                        <small class="d-block fw-normal opacity-75" style="font-size:.75rem">
-                            Listo para imprimir con código de barras y QR
-                        </small>
-                    </span>
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-
-            <div class="modal-body">
-                <div class="row g-3">
-
-                    <!-- ===== Columna de datos ===== -->
-                    <div class="col-md-7">
-                        <div class="row g-3">
-
-                            <!-- Monto del vale (fijo, en pesos) -->
-                            <div class="col-12">
-                                <label class="form-label">Monto del vale</label>
-                                <div class="input-group">
-                                    <span class="input-group-text vale-money">$</span>
-                                    <input type="number" id="vale_monto" class="form-control" step="0.01" min="1"
-                                        placeholder="0.00" oninput="montoValeEditado()">
-                                </div>
-                                <small class="text-body-secondary" id="vale_leyenda">
-                                    Ingresa el monto del vale
-                                </small>
-                            </div>
-
-                            <!-- Código del cupón -->
-                            <div class="col-12">
-                                <label class="form-label">Código del cupón</label>
-                                <div class="input-group">
-                                    <input type="text" id="vale_codigo" class="form-control fw-bold text-uppercase"
-                                        readonly>
-                                    <button class="btn btn-outline-secondary" type="button"
-                                        onclick="regenerarCodigoVale()" title="Regenerar">
-                                        <i class="bi bi-arrow-repeat"></i>
-                                    </button>
-                                </div>
-                            </div>
-
-                        </div>
-                    </div>
-
-                    <!-- ===== Vista previa ===== -->
-                    <div class="col-md-5">
-                        <div class="vale-preview">
-                            <div class="pv-titulo">VALE DE DESCUENTO</div>
-                            <div class="pv-monto" id="pv_monto">$0.00</div>
-                            <div class="pv-codigo" id="pv_codigo">—</div>
-                        </div>
-                    </div>
-
-                    <!-- Expiración -->
-                    <div class="col-md-6">
-                        <label class="form-label">Fecha de expiración</label>
-                        <input type="datetime-local" id="vale_expiracion" class="form-control">
-                    </div>
-
-                    <!-- Observaciones -->
-                    <div class="col-md-6">
-                        <label class="form-label">Observaciones (opcional)</label>
-                        <input type="text" id="vale_obs" class="form-control" maxlength="255"
-                            placeholder="Ej. Cupón de bienvenida">
-                    </div>
-
-                    <!-- Nota -->
-                    <div class="col-12">
-                        <div class="vale-nota">
-                            <i class="bi bi-info-circle mt-1"></i>
-                            <span>El vale se guardará <strong>activo</strong> y quedará listo para imprimir.</span>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-success px-4" id="btnGuardarVale" onclick="guardarImprimirVale()">
-                    <i class="bi bi-printer"></i> Guardar e imprimir
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Botón que abre el modal -->
-
-
 <script>
     // =====================================================
     // MODAL VALE — funciones
     // =====================================================
     const FRASES_VALE = ['unico', 'suerte', 'bono', 'regalo', 'premio', 'gana', 'vale', 'magia'];
+
+    // Bandera: evita que la recarga del modal interrumpa la impresión
+    window.__valeImprimiendo = false;
 
     // -------- Código único --------
     function generarCodigoVale() {
@@ -286,51 +40,20 @@
         actualizarPreviewVale();
     }
 
-    // -------- Abrir modal --------
-    /**
-     * Abre el modal para crear vale.
-     * @param {number|null} monto        Importe fijo del vale en pesos (ej. 500 → vale de $500).
-     * @param {string|null} observacion  Texto descriptivo opcional para el campo de observaciones.
-     */
-    function abrirModalCrearVale() {
-        let observacion = '';
-        const textoLimpio = $("#costoTotalCompraEditar").text().replace(/[^0-9.-]+/g, "");
-        const monto = parseFloat(textoLimpio) || 0;
-        const codigo = document.getElementById('vale_codigo').value.trim();
-        document.getElementById('vale_codigo').value = generarCodigoVale();
-
-        // Observación (si no viene, limpia el campo)
-        const obsEl = document.getElementById('vale_obs');
-        if (obsEl) obsEl.value = observacion ? String(observacion) : '';
-
-        // Monto fijo del vale
-        const montoNum = (monto !== null && monto !== undefined && !isNaN(parseFloat(monto)))
-            ? Math.round(parseFloat(monto) * 100) / 100
-            : null;
-
-        document.getElementById('vale_monto').value = montoNum !== null && montoNum > 0 ? montoNum.toFixed(2) : '';
-        document.getElementById('vale_leyenda').textContent = montoNum !== null && montoNum > 0
-            ? 'Monto calculado según las ofertas aplicadas (puedes ajustarlo)'
-            : 'Ingresa el monto del vale';
-
-        // Expiración por defecto: 30 días (hora local)
-        const f = new Date();
-        f.setDate(f.getDate() + 30);
-        f.setMinutes(0, 0, 0);
-        const local = new Date(f.getTime() - f.getTimezoneOffset() * 60000);
-        document.getElementById('vale_expiracion').value = local.toISOString().slice(0, 16);
-
-        actualizarPreviewVale();
-
-        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCrearVale')).show();
-    }
-
     // -------- Guardar + imprimir --------
-    async function guardarImprimirVale() {
-        const monto = parseFloat(document.getElementById('vale_monto').value) || 0;
-        const codigo = document.getElementById('vale_codigo').value.trim();
-        const expiracion = document.getElementById('vale_expiracion').value;
-        const obs = document.getElementById('vale_obs').value.trim();
+    async function guardarImprimirVale(monto = 0, observacion = '') {
+        const codigo = generarCodigoVale();
+
+        // Fecha de expiración: hoy + 30 días, minutos en 0
+        const expiracion = new Date();
+        expiracion.setDate(expiracion.getDate() + 30);
+        expiracion.setMinutes(0, 0, 0);
+
+        // Formato SQL local: YYYY-MM-DD HH:mm:ss
+        const pad = n => String(n).padStart(2, '0');
+        const expiracionSQL =
+            `${expiracion.getFullYear()}-${pad(expiracion.getMonth() + 1)}-${pad(expiracion.getDate())} ` +
+            `${pad(expiracion.getHours())}:${pad(expiracion.getMinutes())}:00`;
 
         if (monto < 1) {
             return Swal.fire('Aviso', 'El monto del vale debe ser al menos $1', 'warning');
@@ -351,9 +74,9 @@
             fd.append('codigo_cupon', codigo);
             fd.append('cliente_id', $('#cliente_id_editar').val() || '');
             fd.append('monto', monto.toFixed(2));
-            fd.append('fecha_expiracion', expiracion ? expiracion.replace('T', ' ') + ':00' : '');
+            fd.append('fecha_expiracion', expiracionSQL);
             fd.append('estado', 'activo');
-            fd.append('observaciones', obs);
+            fd.append('observaciones', observacion || '');
 
             const resp = await fetch('/cfsistem/app/controllers/valesController.php?action=crearVale', {
                 method: 'POST',
@@ -367,37 +90,43 @@
                 return Swal.fire('Error', res.message || 'No se pudo crear el vale', 'error');
             }
 
-            bootstrap.Modal.getInstance(document.getElementById('modalCrearVale'))?.hide();
+            // Marcamos que vamos a imprimir ANTES de cerrar el modal,
+            // para que el evento hidden.bs.modal no recargue la página a mitad de la impresión
+            window.__valeImprimiendo = true;
 
-            imprimirValeEnIframe({
-                codigo: codigo,
-                monto: monto,
-                emitido: new Date(),
-                expira: expiracion ? new Date(expiracion) : null,
-                obs: obs
-            });
+            bootstrap.Modal.getInstance(document.getElementById('modalCrearVale'))?.hide();
 
             Swal.fire({
                 icon: 'success',
                 title: 'Vale creado',
                 html: `<p class="mb-1">Código: <b>${codigo}</b></p>
-                       <p class="mb-0">Monto: <b>$${monto.toFixed(2)}</b></p>`,
+                   <p class="mb-0">Monto: <b>$${monto.toFixed(2)}</b></p>`,
                 timer: 2500,
                 showConfirmButton: false
             });
 
+            imprimirValeEnIframe({
+                codigo: codigo,
+                monto: monto,
+                emitido: new Date(),
+                expira: expiracion,
+                obs: observacion
+            });
+
         } catch (e) {
             console.error(e);
+            window.__valeImprimiendo = false;
             Swal.close();
-            Swal.fire('Error', 'Fallo de conexión con el servidor', 'error');
+            Swal.fire('Error', 'Ocurrió un error al generar el vale: ' + (e.message || e), 'error');
         } finally {
             $btn.prop('disabled', false);
         }
     }
 
     // =====================================================
-    // Ticket en iframe oculto (58 mm, siempre B/N)
+    // Ticket en iframe oculto (58/80 mm, siempre B/N)
     // =====================================================
+
     function imprimirValeEnIframe(datos) {
         const esc = s => String(s ?? '').replace(/[&<>"']/g, c => (
             { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
@@ -425,7 +154,7 @@
         const iframe = document.createElement('iframe');
         iframe.id = 'vale-iframe-print';
         iframe.style.cssText =
-            'position:fixed; left:-9999px; top:-9999px; width:80mm; height:130mm; border:0; opacity:0; pointer-events:none;';
+            'position:fixed; left:-9999px; top:-9999px; width:80mm; height:200mm; border:0; opacity:0; pointer-events:none;';
         document.body.appendChild(iframe);
 
         const doc = iframe.contentWindow.document;
@@ -434,198 +163,202 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Vale de Descuento</title>
-<style>
-    @page { size: auto; margin: 0; }
-    * { box-sizing: border-box; }
+<title>Vale de Descuento</title><style>
+@page { size: auto; margin: 10px; }
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+    margin: 0 auto;
+    padding: 0;
+    width: 100%;
+    background: #ffffff00;
+    font-family: 'Courier New', monospace;
+    color: #000;
+}
+.page-wrap {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    padding: 1mm 0;
+}
+.ticket {
+    width: 70mm;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 0.5mm 1mm;
+    font-size: 13.75px;
+    line-height: 1.2;
+    text-align: center;
+}
+.titulo {
+    font-size: 18.7px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+}
+.sub {
+    font-size: 15.4px;
+    font-weight: bold;
+    margin-top: 0.5mm;
+}
+.monto {
+    font-size: 22px;
+    font-weight: bold;
+    margin: 1mm 0;
+}
+.codigo-texto {
+    font-size: 14.85px;
+    font-weight: bold;
+    letter-spacing: 0.4px;
+    word-break: break-all;
+    margin: 0.5mm 0 1mm;
+}
+.barcode {
+    display: flex;
+    justify-content: center;
+    margin: 0.5mm auto 1mm;
+}
+.barcode svg {
+    width: 44mm;
+    max-width: 100%;
+    height: 11mm;
+    display: block;
+}
+#qr {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 1mm auto;
+}
+#qr img, #qr canvas {
+    width: 13mm !important;
+    height: 13mm !important;
+    margin: 0 auto;
+}
+.separator {
+    border-top: 1px dashed #000;
+    margin: 1.5mm 0;
+}
+.control-box {
+    font-size: 13.2px;
+    line-height: 1.25;
+    text-align: center;
+}
+.control-row {
+    margin: 0.5mm 0;
+}
+.terms-box {
+    font-size: 11px;
+    line-height: 1.18;
+    text-align: left;
+}
+.terms-title {
+    font-size: 11.55px;
+    font-weight: bold;
+    text-transform: uppercase;
+    text-align: center;
+    margin-bottom: 0.8mm;
+}
+.terms-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.terms-list li {
+    margin-bottom: 0.8mm;
+}
+@media print {
     html, body {
-        margin: 0 auto;
-        padding: 0;
         width: 100%;
-        background: #ffffff00;
-        font-family: 'Courier New', monospace;
-        color: #000;
+        margin: 0 auto !important;
     }
     .page-wrap {
         width: 100%;
         display: flex;
         justify-content: center;
-        padding: 2mm 0;
     }
     .ticket {
-        width: 72mm;
-        max-width: 100%;
-        margin: 0 auto;
-        padding: 2mm 2mm;
-        font-size: 10px;
-        line-height: 1.3;
-        text-align: center;
+        width: 70mm;
+        margin: 0 auto !important;
     }
-    .titulo {
-        font-size: 13px;
-        font-weight: bold;
-        letter-spacing: 1px;
-    }
-    .sub {
-        font-size: 9.5px;
-        font-weight: bold;
-        margin-top: 0.5mm;
-    }
-    .monto {
-        font-size: 24px;
-        font-weight: bold;
-        margin: 1.5mm 0;
-    }
-    .codigo-texto {
-        font-size: 10.5px;
-        font-weight: bold;
-        letter-spacing: .6px;
-        word-break: break-all;
-        margin: 1mm 0 2mm;
-    }
-    .barcode {
-        display: flex;
-        justify-content: center;
-        margin: 1mm auto 2mm;
-    }
-    .barcode svg {
-        width: 66mm;
-        max-width: 100%;
-        height: 12mm;
-        display: block;
-    }
-    #qr {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        margin: 2mm auto;
-    }
-    #qr img, #qr canvas {
-        width: 22mm !important;
-        height: 22mm !important;
-        margin: 0 auto;
-    }
-    .separator {
-        border-top: 1px dashed #000;
-        margin: 2mm 0;
-    }
-    .control-box {
-        font-size: 8.5px;
-        line-height: 1.35;
-        text-align: center;
-    }
-    .control-row {
-        margin: 0.6mm 0;
-    }
-    .terms-box {
-        font-size: 8px;
-        line-height: 1.32;
-        text-align: center;
-    }
-    .terms-title {
-        font-size: 9px;
-        font-weight: bold;
-        text-transform: uppercase;
-        margin-bottom: 1mm;
-    }
-    .terms-list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-    }
-    .terms-list li {
-        margin-bottom: 1mm;
-    }
-    @media print {
-        html, body {
-            width: 100%;
-            margin: 0 auto !important;
-        }
-        .page-wrap {
-            width: 100%;
-            display: flex;
-            justify-content: center;
-        }
-        .ticket {
-            width: 72mm;
-            margin: 0 auto !important;
-        }
-    }
+}
 </style>
 </head>
 <body>
-    <div class="page-wrap">
-        <div class="ticket">
-            <div class="titulo">VALE DE DESCUENTO</div>
-            <div class="sub">BODEGA FORTALEZA</div>
-              <img src="/cfsistem/public/assets/logo.ico" style="
-                        position: fixed;
-                        top: 19.5%;
-                        left: 50%;
-                        transform: translate(-50%, -50%);
-                        width: 180px;
-                        opacity: 0.08;
-                        z-index: -1;
-                    ">
-            <div class="separator"></div>
+<img src="/cfsistem/public/assets/logo.ico" style="
+    position: fixed;
+    top: 15%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 50mm;
+    opacity: 0.08;
+    z-index: -1;
+">
+<div class="page-wrap">
 
-            <div class="monto">${esc(fmtMoney(datos.monto))}</div>
-            <div class="codigo-texto">${esc(codigo)}</div>
+    <div class="ticket">
+        
+        <div class="titulo">VALE DE DESCUENTO</div>
+        <div class="sub">BODEGA FORTALEZA</div>
 
-            <div class="barcode"><svg id="barcode"></svg></div>
-          
+        <div class="separator"></div>
 
-            <div class="separator"></div>
+        <div class="monto">${esc(fmtMoney(datos.monto))}</div>
+        <div class="codigo-texto">${esc(codigo)}</div>
 
-            <div class="control-box">
-                <div class="control-row"><strong>Emisión:</strong> ${esc(fmtFechaHora(datos.emitido))}</div>
-                <div class="control-row"><strong>Vigencia:</strong> ${esc(fmtFecha(datos.emitido))} al ${esc(fmtFecha(datos.expira))}</div>
-               
-               
-            </div>
+        <div class="barcode"><svg id="barcode"></svg></div>
+        <div id="qr"></div>
 
-            <div class="separator"></div>
+        <div class="separator"></div>
 
-            <div class="terms-box">
-                <div class="terms-title">Términos y condiciones</div>
-                <ul class="terms-list">
-                    <li>Presenta este vale en tu próxima compra dentro del periodo de vigencia indicado.</li>
-                    <li>Es personal e intransferible (único por cliente); no puede cederse ni compartirse con terceros.</li>
-                    <li>El monto aplicable es válido en una sola exhibición por una única vez y no podrá volverse a utilizar.</li>
-                    <li>Sujeto a validación de código en sistema; no canjeable por efectivo ni acumulable con otros vales.</li>
-                </ul>
-            </div>
+        <div class="control-box">
+            <div class="control-row"><strong>Emisión:</strong> ${esc(fmtFechaHora(datos.emitido))}</div>
+            <div class="control-row"><strong>Vigencia:</strong> ${esc(fmtFecha(datos.emitido))} al ${esc(fmtFecha(datos.expira))}</div>
+        </div>
+
+        <div class="separator"></div>
+
+        <div class="terms-box">
+            <div class="terms-title">Términos y condiciones</div>
+            <ul class="terms-list">
+                <li>* Válido en tu próxima compra dentro de la vigencia.</li>
+                <li>* Personal e intransferible; un solo uso y un solo canje.</li>
+                <li>* Sujeto a validación en sistema; no cambiable por efectivo.</li>
+            </ul>
         </div>
     </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"><\/script>
-    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script>
-    <script>
-        window.addEventListener('load', function () {
-            try {
-                if (typeof JsBarcode !== 'undefined') {
-                    JsBarcode('#barcode', ${codigoJS}, {
-                        format: 'CODE128',
-                        width: 1.2,
-                        height: 42,
-                        displayValue: false,
-                        margin: 0
-                    });
-                }
-                if (typeof QRCode !== 'undefined') {
-                    new QRCode(document.getElementById('qr'), {
-                        text: ${codigoJS},
-                        width: 84,
-                        height: 84,
-                        correctLevel: QRCode.CorrectLevel.M
-                    });
-                }
-            } catch (err) {
-                console.error('Error generando barcode/QR:', err);
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"><\/script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script>
+<script>
+    window.addEventListener('load', function () {
+        try {
+            if (typeof JsBarcode !== 'undefined') {
+                JsBarcode('#barcode', ${codigoJS}, {
+                    format: 'CODE128',
+                    width: 1.5,
+                    height: 40,
+                    displayValue: false,
+                    margin: 0
+                });
             }
-            window.__valeListo = true;
-        });
-    <\/script>
+        } catch (err) {
+            console.error('Error generando código de barras:', err);
+        }
+        try {
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(document.getElementById('qr'), {
+                    text: ${codigoJS},
+                    width: 98,
+                    height: 98,
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            }
+        } catch (err) {
+            console.error('Error generando QR:', err);
+        }
+        window.__valeListo = true;
+    });
+<\/script>
 </body>
 </html>`);
         doc.close();
@@ -635,7 +368,11 @@
         const check = setInterval(() => {
             intentos++;
             const win = iframe.contentWindow;
-            if (!win) return;
+            if (!win) {
+                clearInterval(check);
+                window.__valeImprimiendo = false;
+                return;
+            }
 
             if (win.__valeListo === true || intentos >= maxIntentos) {
                 clearInterval(check);
@@ -645,7 +382,11 @@
                 } catch (e) {
                     console.error('Error al imprimir:', e);
                 }
-                setTimeout(() => iframe.remove(), 1500);
+                setTimeout(() => {
+                    iframe.remove();
+                    window.__valeImprimiendo = false;
+                    window.location.reload();
+                }, 1500);
             }
         }, 100);
     }
@@ -657,8 +398,8 @@
      * Los montos de todos los productos participantes se SUMAN y ese total
      * es el importe del vale (ej. 5000 piezas, $100 por cada 100 → vale de $500).
      *
-     * SI AL MENOS 1 PRODUCTO CALIFICA → abre el modal con el monto calculado.
-     * SI NINGÚN PRODUCTO CALIFICA → NO abre el modal y recarga la página.
+     * SI AL MENOS 1 PRODUCTO CALIFICA → genera e imprime el vale con el monto calculado.
+     * SI NINGÚN PRODUCTO CALIFICA → NO genera vale y recarga la página.
      */
     async function evaluarOfertasYAbrirCupon() {
         const filas = $('#tablaDetalleEditar tbody tr');
@@ -750,7 +491,7 @@
                 }
             });
 
-            // ⚠️ Validación clave: si NINGÚN producto calificó, NO abrir modal y recargar
+            // Si NINGÚN producto calificó, no se genera vale y se recarga
             if (!participantes.length) {
                 return Swal.fire(
                     'Sin oferta aplicable',
@@ -768,8 +509,8 @@
 
             const observacion = `Vale por ofertas $${montoTotal.toFixed(2)} → ${detalleObs}`;
 
-            // 5. Abrir el modal con el importe fijo del vale (solo si hay al menos 1 participante)
-            abrirModalCrearVale(montoTotal, observacion);
+            // 5. Generar, guardar e imprimir el vale (solo si hay al menos 1 participante)
+            await guardarImprimirVale(montoTotal, observacion);
         } catch (err) {
             console.error('Error al evaluar ofertas:', err);
             Swal.fire('Error', 'No se pudieron consultar las ofertas para validar el cupón.', 'error')
@@ -779,7 +520,8 @@
 
     // =====================================================
     // Recargar la página al cerrar el modal del vale
-    // (cubre: guardado+impresión, cancelar o botón X)
+    // (cubre: cancelar o botón X). Si se está imprimiendo, NO recarga aquí:
+    // la recarga se hace al terminar la impresión (ver imprimirValeEnIframe).
     // =====================================================
     (function bindRecargarAlCerrarVale() {
         const bind = function () {
@@ -787,9 +529,9 @@
             if (!modalEl) return;
             let yaProgramado = false;
             modalEl.addEventListener('hidden.bs.modal', function () {
+                if (window.__valeImprimiendo) return;   // la impresión se encarga de recargar
                 if (yaProgramado) return;
                 yaProgramado = true;
-                // Delay para no interrumpir la impresión si aplica
                 setTimeout(function () { window.location.reload(); }, 100);
             });
         };
