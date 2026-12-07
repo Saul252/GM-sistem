@@ -11,7 +11,6 @@
     <!-- CSS Frameworks & Iconos -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css"
         rel="stylesheet" />
@@ -92,6 +91,20 @@
             box-shadow: 0 12px 36px rgba(0, 0, 0, 0.12);
         }
 
+        /* Scroll vertical con encabezado fijo */
+        .tabla-scroll {
+            max-height: 65vh;
+            overflow-y: auto;
+            overflow-x: auto;
+        }
+
+        .tabla-scroll thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+
+        }
+
         @media (max-width: 768px) {
             .main-content {
                 margin-left: 0;
@@ -150,10 +163,9 @@
                 </div>
             </div>
 
-            <!-- TABLA OFERTAS -->
-            <div class="table-responsive p-0">
-                <table class="table table-hover align-middle mb-0" id="tablaOfertas"
-                    style="font-size: 0.95rem; width: 100%;">
+            <!-- TABLA OFERTAS (tabla HTML normal) -->
+            <div class="table-responsive tabla-scroll p-0">
+                <table class="table table-hover align-middle mb-0" id="tablaOfertas" style="font-size: 0.95rem;">
                     <thead>
                         <tr>
                             <th class="ps-4 py-3 text-uppercase small fw-bold text-body-secondary">ID</th>
@@ -164,8 +176,8 @@
                             </th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <!-- Carga dinámica vía AJAX -->
+                    <tbody id="tbodyOfertas">
+                        <!-- Las filas se llenan desde JavaScript -->
                     </tbody>
                 </table>
             </div>
@@ -188,22 +200,14 @@
 
                 <form id="formCrearOferta">
                     <div class="modal-body p-4">
-                        <div class="mb-3">
-                            <label class="form-label small text-uppercase fw-bold text-body-secondary">Almacén</label>
-                            <select id="almacen_id_crear" class="form-select" required>
-                                <option value="">Seleccione almacén...</option>
-                                <?php if (!empty($listaAlmacenes)): ?>
-                                    <?php foreach ($listaAlmacenes as $a): ?>
-                                        <option value="<?= $a['id'] ?>"><?= htmlspecialchars($a['nombre']) ?></option>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </select>
-                        </div>
+
+                        <input type="hidden" name="id" id="almacen_id_crear">
+
+
 
                         <div class="mb-3">
                             <label class="form-label small text-uppercase fw-bold text-body-secondary">Producto</label>
-                            <select name="producto_id" id="buscadorProductosCrear" class="form-select" required
-                                disabled>
+                            <select name="producto_id" id="buscadorProductosCrear" class="form-select" required>
                                 <option value="">Seleccione almacén primero...</option>
                             </select>
                         </div>
@@ -312,11 +316,9 @@
         </div>
     </div>
 
-    <!-- LIBRERÍAS JAVASCRIPT -->
+    <!-- LIBRERÍAS JAVASCRIPT (ya sin DataTables) -->
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
@@ -324,9 +326,16 @@
         const baseUrlOfertas = '/cfsistem/app/controllers/ofertasController.php';
         const baseUrlAcceso = '/cfsistem/app/controllers/accesoController.php';
 
-        let tablaOfertas;
         let modalCrearInstance;
         let modalEditarInstance;
+
+        /* =====================================================================
+           UTILIDADES
+           ===================================================================== */
+
+        function esc(t) {
+            return $('<div>').text(t ?? '').html();
+        }
 
         /* =====================================================================
            FUNCIONES DE MEDIDA
@@ -406,14 +415,11 @@
            CARGA DE PRODUCTOS
            ===================================================================== */
 
-        async function cargarProductosPorAlmacen(almacenId, selectorDestino, productoSeleccionadoId = null) {
-            const $select = $(selectorDestino);
-            if (!almacenId) {
-                $select.empty().append(new Option("Seleccione almacén primero...", "", true, true)).prop('disabled', true).trigger('change');
-                return;
-            }
+        async function recargarProductosPorAlmacen(almacenId = 1, productoSeleccionadoId = null) {
+            const idFinal = almacenId || 1;
+            const $select = $('#buscadorProductosEditar');
 
-            const url = `${baseUrlAcceso}?action=obtenerProductosAlmacen&id=${encodeURIComponent(almacenId)}`;
+            const url = `${baseUrlAcceso}?action=obtenerProductosAlmacen&id=${encodeURIComponent(idFinal)}`;
             const resp = await fetch(url);
             const textoServidor = await resp.text();
 
@@ -432,7 +438,7 @@
 
             $select.prop('disabled', false);
             $select.empty();
-            $select.append(new Option("Escribe SKU o nombre...", "", true, true));
+            $select.append(new Option('', '', true, true));
 
             if (Array.isArray(res.data)) {
                 res.data.forEach(pr => {
@@ -459,19 +465,125 @@
 
             if (productoSeleccionadoId) {
                 $select.val(String(productoSeleccionadoId));
+            } else {
+                $select.val('');
             }
 
             $select.trigger('change');
         }
 
         async function recargarProductosEditar(productoSeleccionadoId = null) {
-            const id = $('#almacen_id_editar').val();
-            await cargarProductosPorAlmacen(id, '#buscadorProductosEditar', productoSeleccionadoId);
+            const id = $('#almacen_id_editar').val() || 1;
+            await recargarProductosPorAlmacen(id, productoSeleccionadoId);
+        }
+
+        async function cargarProductosPorAlmacen(almacenId = 1, productoSeleccionadoId = null) {
+            const idFinal = almacenId || 1;
+            const $select = $('#buscadorProductosCrear');
+
+            const url = `${baseUrlAcceso}?action=obtenerProductosAlmacen&id=${encodeURIComponent(idFinal)}`;
+            const resp = await fetch(url);
+            const textoServidor = await resp.text();
+
+            let res;
+            try {
+                res = JSON.parse(textoServidor);
+            } catch (errJson) {
+                console.error("❌ Respuesta no JSON de accesoController:", textoServidor);
+                return;
+            }
+
+            if (!res.success) {
+                console.error("❌ Error al obtener productos:", res.message);
+                return;
+            }
+
+            $select.prop('disabled', false);
+            $select.empty();
+            // Opción vacía para que Select2 muestre el placeholder configurado
+            $select.append(new Option('', '', true, true));
+
+            if (Array.isArray(res.data)) {
+                res.data.forEach(pr => {
+                    const prodId = pr.producto_id ?? pr.id;
+                    const nombreUpper = (pr.nombre || '').toUpperCase();
+                    const skuUpper = (pr.sku || '').toUpperCase();
+                    const option = new Option(`[${skuUpper}] ${nombreUpper}`, prodId, false, false);
+
+                    $(option).attr({
+                        'data-nombre': nombreUpper,
+                        'data-medidas': JSON.stringify(pr.medidas_adicionales || []),
+                        'data-sku': skuUpper,
+                        'data-um': pr.unidad_medida || '',
+                        'data-ur': pr.unidad_reporte || '',
+                        'data-premin': pr.precio_minorista || 0,
+                        'data-premat': pr.precio_mayorista || 0,
+                        'data-predis': pr.precio_distribuidor || 0,
+                        'data-factor': pr.factor_conversion || 1,
+                        'data-stock': pr.stock || 1
+                    });
+                    $select.append(option);
+                });
+            }
+
+            if (productoSeleccionadoId) {
+                $select.val(String(productoSeleccionadoId));
+            } else {
+                $select.val('');
+            }
+
+            $select.trigger('change');
         }
 
         /* =====================================================================
-           TABLA DE OFERTAS
+           TABLA DE OFERTAS: se arma una fila (<tr>) por cada oferta
            ===================================================================== */
+
+        function dibujarTabla(ofertas) {
+            const $tbody = $('#tbodyOfertas');
+            $tbody.empty();
+
+            if (!ofertas.length) {
+                $tbody.html(`
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-5">
+                        No hay ofertas para mostrar
+                    </td>
+                </tr>
+            `);
+                return;
+            }
+
+            ofertas.sort((a, b) => b.id - a.id);
+
+            ofertas.forEach(o => {
+                const factor = parseFloat(o.factor) || 1;
+                const cantRaw = parseFloat(o.cantidad) || 0;
+                const cantidad = cantRaw / factor;
+                const cantidadReal = cantidad >= 1
+                    ? `${formatearCantidad(cantidad)} ${o.ur || ''}`.trim()
+                    : `${formatearCantidad(cantRaw)} ${o.um || ''}`.trim();
+
+                $tbody.append(`
+                <tr>
+                    <td class="ps-4 font-monospace">${o.id}</td>
+                    <td class="text-uppercase"><strong>${esc(o.producto)}</strong></td>
+                    <td class="text-end fw-semibold text-success">$${parseFloat(o.descuento || 0).toFixed(2)}</td>
+                    <td class="text-end fw-bold text-uppercase">${esc(cantidadReal || '0')}</td>
+                    <td class="pe-4 text-end text-nowrap">
+                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill me-1"
+                            onclick="abrirModalEditarOferta(${o.id})" title="Editar">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill"
+                            onclick="eliminarOferta(${o.id})" title="Eliminar">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `);
+            });
+        }
 
         async function cargarTablaOfertas(termino = '') {
             const q = (termino || '').trim();
@@ -479,18 +591,43 @@
                 ? `${baseUrlOfertas}?action=buscar&q=${encodeURIComponent(q)}`
                 : `${baseUrlOfertas}?action=listar`;
 
-            const r = await fetch(url);
-            const res = await r.json();
-            const filas = (res.success && Array.isArray(res.data)) ? res.data : [];
+            try {
+                const r = await fetch(url);
+                const texto = await r.text();
 
-            tablaOfertas.clear();
-            tablaOfertas.rows.add(filas);
-            tablaOfertas.draw();
+                if (!r.ok) {
+                    console.error('HTTP', r.status, texto);
+                    return Swal.fire('Error', `Servidor respondió ${r.status}`, 'error');
+                }
+
+                let res;
+                try {
+                    res = JSON.parse(texto);
+                } catch (e) {
+                    console.error('Respuesta NO es JSON:', texto);
+                    return Swal.fire('Error', 'El servidor no devolvió JSON válido (revisa la consola)', 'error');
+                }
+
+                if (!res.success || !Array.isArray(res.data)) {
+                    return dibujarTabla([]);
+                }
+
+                dibujarTabla(res.data);
+            } catch (err) {
+                console.error('Error de red:', err);
+                Swal.fire('Error', 'Error de conexión con el servidor', 'error');
+            }
         }
 
         /* =====================================================================
            EDITAR / ELIMINAR
            ===================================================================== */
+
+        function formatearCantidad(n) {
+            const num = parseFloat(n) || 0;
+            let s = num.toFixed(4).replace(/\.?0+$/, '');
+            return s === '' ? '0' : s;
+        }
 
         async function abrirModalEditarOferta(id) {
             try {
@@ -504,10 +641,9 @@
                 const o = res.data;
                 $('#editar_oferta_id').val(o.id);
                 $('#editar_descuento').val(o.descuento);
-                $('#editar_cantidad').val(o.cantidad);
 
-                let almacenId = $('#almacen_id_editar').val();
-                if (!almacenId && $('#almacen_id_editar option[value!=""]').length) {
+                let almacenId = $('#almacen_id_editar').val() || 1;
+                if (!$('#almacen_id_editar').val() && $('#almacen_id_editar option[value!=""]').length) {
                     almacenId = $('#almacen_id_editar option[value!=""]').first().val();
                     $('#almacen_id_editar').val(almacenId);
                 }
@@ -519,8 +655,22 @@
                     $('#buscadorProductosEditar').append(new Option(textoProd, o.producto_id, true, true)).trigger('change');
                 }
 
-                // Poblar el select de medida según el producto cargado (queda en base por defecto)
                 poblarSelectMedida($('#buscadorProductosEditar'), $('#unidad_editar'));
+
+                const $unidad = $('#unidad_editar');
+                const $cantidad = $('#editar_cantidad');
+                const cantRaw = parseFloat(o.cantidad) || 0;
+
+                const $optReporte = $unidad.find('option[value="reporte"]');
+                const factorReporte = parseFloat($optReporte.attr('data-factor')) || 1;
+
+                if ($optReporte.length && factorReporte > 1 && (cantRaw / factorReporte) >= 1) {
+                    $unidad.val('reporte');
+                    $cantidad.val(formatearCantidad(cantRaw / factorReporte));
+                } else {
+                    $unidad.val('base');
+                    $cantidad.val(formatearCantidad(cantRaw));
+                }
 
                 modalEditarInstance.show();
             } catch (err) {
@@ -578,18 +728,19 @@
             $('#buscadorProductosCrear').select2({
                 theme: 'bootstrap-5',
                 dropdownParent: $('#modalCrearOferta'),
-                width: '100%'
+                width: '100%',
+                placeholder: 'Escribe SKU o nombre...',
+                allowClear: true
             });
 
             $('#buscadorProductosEditar').select2({
                 theme: 'bootstrap-5',
                 dropdownParent: $('#modalEditarOferta'),
-                width: '100%'
+                width: '100%',
+                placeholder: 'Escribe SKU o nombre...',
+                allowClear: true
             });
 
-            /* -----------------------------------------------------------------
-               Actualizar el select de medida al elegir / limpiar producto
-               ----------------------------------------------------------------- */
             $('#buscadorProductosCrear')
                 .on('select2:select', function () {
                     poblarSelectMedida($(this), $('#unidad_crear'));
@@ -605,67 +756,6 @@
                 .on('select2:unselect', function () {
                     poblarSelectMedida($(this), $('#unidad_editar'));
                 });
-
-            tablaOfertas = $('#tablaOfertas').DataTable({
-                language: {
-                    url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json"
-                },
-                data: [],
-                columns: [
-                    {
-                        data: "id",
-                        className: "ps-4 font-monospace"
-                    },
-                    {
-                        data: null,
-                        render: function (data, type, row) {
-                            const nombre = row.producto ? `<strong>${row.producto}</strong>` : '';
-                            return `
-                                <div>${nombre}</div>
-                                <small class="text-body-secondary font-monospace">ID Prod: ${row.producto_id}</small>
-                            `;
-                        }
-                    },
-                    {
-                        data: "descuento",
-                        className: "text-end fw-semibold text-success",
-                        render: function (data) {
-                            return `$${parseFloat(data || 0).toFixed(2)}`;
-                        }
-                    },
-                    {
-                        data: "cantidad",
-                        className: "text-end fw-bold",
-                        render: function (data) {
-                            return parseFloat(data || 0);
-                        }
-                    },
-                    {
-                        data: "id",
-                        className: "pe-4 text-end",
-                        orderable: false,
-                        render: function (id) {
-                            return `
-                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill me-1"
-                                    onclick="abrirModalEditarOferta(${id})" title="Editar">
-                                    <i class="fas fa-edit"></i>
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill"
-                                    onclick="eliminarOferta(${id})" title="Eliminar">
-                                    <i class="fas fa-trash"></i>
-                                </button>
-                            `;
-                        }
-                    }
-                ],
-                order: [[0, "desc"]],
-                pageLength: 10,
-                responsive: true,
-                dom: 'rt<"d-flex justify-content-between p-3 align-items-center"ip>',
-                drawCallback: function () {
-                    $('.dataTables_paginate > .pagination').addClass('pagination-sm mb-0');
-                }
-            });
 
             cargarTablaOfertas();
 
@@ -683,24 +773,19 @@
                 cargarTablaOfertas('');
             });
 
-            // Abrir modal crear (resetear también el select de medida)
-            $('#btnAbrirModalCrear').on('click', function () {
+            // Abrir modal crear
+            $('#btnAbrirModalCrear').on('click', async function () {
                 $('#formCrearOferta')[0].reset();
-                $('#buscadorProductosCrear')
-                    .empty()
-                    .append(new Option("Seleccione almacén primero...", "", true, true))
-                    .prop('disabled', true)
-                    .trigger('change');
-                $('#unidad_crear')
-                    .empty()
-                    .append(new Option('Seleccione producto primero...', '', true, true))
-                    .prop('disabled', true);
+                const almacenInicial = $('#almacen_id_crear').val() || 1;
+                await cargarProductosPorAlmacen(almacenInicial, null);
+                poblarSelectMedida($('#buscadorProductosCrear'), $('#unidad_crear'));
+
                 modalCrearInstance.show();
             });
 
             // Cambio de almacén en modal crear
             $('#almacen_id_crear').on('change', async function () {
-                await cargarProductosPorAlmacen($(this).val(), '#buscadorProductosCrear');
+                await cargarProductosPorAlmacen($(this).val(), null);
                 poblarSelectMedida($('#buscadorProductosCrear'), $('#unidad_crear'));
             });
 
@@ -730,7 +815,6 @@
                     const formData = new FormData(this);
                     formData.append('action', 'guardar');
 
-                    // Restaurar el valor visual original
                     $cant.val(cantOriginal);
 
                     const r = await fetch(baseUrlOfertas, {
@@ -778,7 +862,6 @@
                     const formData = new FormData(this);
                     formData.append('action', 'actualizar');
 
-                    // Restaurar el valor visual original
                     $cant.val(cantOriginal);
 
                     const r = await fetch(baseUrlOfertas, {

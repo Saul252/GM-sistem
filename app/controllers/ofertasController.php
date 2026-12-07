@@ -7,7 +7,7 @@ require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../config/conexion.php';
 require_once __DIR__ . '/../controllers/LayoutController.php';
 
-require_once __DIR__ . '/../models/almacen/ofertasModel.php';
+require_once __DIR__ . '/../models/ofertasModel.php';
 require_once __DIR__ . '/../models/almacen_model.php';
 
 $almacenModel = new AlmacenModel($conexion);

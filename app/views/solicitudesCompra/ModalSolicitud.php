@@ -1,9 +1,9 @@
 <div class="modal fade" id="modalSolicitud" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-custom">
-        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-            <form id="formSolicitud">
+    <div class="modal-dialog modal-fullscreen modal-dialog-custom">
+        <div class="modal-content border-0 shadow-lg rounded-0 overflow-hidden">
+            <form id="formSolicitud" class="d-flex flex-column h-100">
                 <!-- Encabezado -->
-                <div class="modal-header  border-0 pt-4 px-4 align-items-center">
+                <div class="modal-header border-0 pt-4 px-4 align-items-center flex-shrink-0">
                     <div class="d-flex align-items-center">
                         <div class="bg-primary text-white rounded-3 p-2 me-3 shadow-sm">
                             <i class="bi bi-file-earmark-plus fs-4"></i>
@@ -17,14 +17,15 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
 
-                <div class="modal-body px-4">
+                <div class="modal-body px-4 flex-grow-1 overflow-auto d-flex flex-column">
                     <!-- Fila de Controles -->
-                    <div class="row g-3 mb-4 p-4 rounded-4  shadow-sm align-items-end border">
+                    <div
+                        class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-3 mb-4 p-4 rounded-4 shadow-sm align-items-end border flex-shrink-0">
 
                         <!-- 1. Almacén de Cargo -->
-                        <div class="col-md-6 col-lg-4 min-w-0">
+                        <div class="col min-w-0">
                             <label for="almacen_id"
-                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider">
+                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider text-truncate d-block">
                                 <i class="bi bi-box-seam me-1 text-primary"></i> Almacén de Cargo
                             </label>
 
@@ -33,8 +34,7 @@
                             <div class="input-group input-group-fixed flex-nowrap w-100">
                                 <select id="almacen_id"
                                     name="<?= $es_admin ? 'almacen_id' : 'almacen_id_cabecera_visual' ?>"
-                                    class="form-select border-slate-200 control-fixed-height <?= !$es_admin ? '' : '' ?>"
-                                    <?= !$es_admin ? 'disabled' : '' ?> required>
+                                    class="form-select border-slate-200 control-fixed-height" <?= !$es_admin ? 'disabled' : '' ?> required>
 
                                     <?php if ($es_admin): ?>
                                         <option value="">Seleccionar ubicación...</option>
@@ -42,14 +42,15 @@
 
                                     <?php foreach ($almacenes as $a): ?>
                                         <option value="<?= $a['id'] ?>" <?= ($a['id'] == $_SESSION['almacen_id']) ? 'selected' : '' ?>>
-                                            <?= $a['nombre'] ?>
+                                            <?= htmlspecialchars($a['nombre']) ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
 
                                 <?php if (!$es_admin): ?>
                                     <span
-                                        class="input-group-text  text-body-secondary border-slate-200 control-fixed-height flex-shrink-0">
+                                        class="input-group-text text-body-secondary border-slate-200 control-fixed-height flex-shrink-0"
+                                        title="Privilegios de sede actual">
                                         <i class="bi bi-lock-fill"></i>
                                     </span>
                                 <?php endif; ?>
@@ -57,22 +58,18 @@
 
                             <?php if (!$es_admin): ?>
                                 <input type="hidden" name="almacen_id_cabecera" value="<?= $_SESSION['almacen_id'] ?>">
-                                <small class="text-body-secondary d-block mt-1" style="font-size: 0.75rem;">
-                                    Privilegios de sede actual
-                                </small>
                             <?php endif; ?>
                         </div>
 
                         <!-- 2. Proveedor Sugerido -->
-                        <!-- 🔥 FIX: se restauró el <select> completo y se dejó nombre + razón en el texto -->
-                        <div class="col-md-6 col-lg-4 min-w-0">
+                        <div class="col min-w-0">
                             <label for="proveedor_id"
-                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider">
+                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider text-truncate d-block">
                                 <i class="bi bi-truck me-1 text-primary"></i> Proveedor Sugerido
                             </label>
                             <div class="input-group input-group-fixed flex-nowrap w-100">
-                                <select name="proveedor_id" id="proveedor_id" class="form-select border-slate-200"
-                                    required>
+                                <select name="proveedor_id" id="proveedor_id"
+                                    class="form-select border-slate-200 control-fixed-height" required>
                                     <option value="">Seleccionar proveedor...</option>
                                     <?php foreach ($proveedores as $p): ?>
                                         <option value="<?= $p['id'] ?>"
@@ -90,14 +87,15 @@
                             </div>
                         </div>
 
-                        <div class="col-md-6 col-lg-4 min-w-0">
+                        <!-- 3. Ubicación / Sucursal -->
+                        <div class="col min-w-0">
                             <label for="ubicacion_proveedor_id"
-                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider">
+                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider text-truncate d-block">
                                 <i class="bi bi-geo-alt me-1 text-primary"></i> Ubicación / Sucursal
                             </label>
                             <div class="input-group input-group-fixed flex-nowrap w-100">
                                 <select name="ubicacion_proveedor_id" id="ubicacion_proveedor_id"
-                                    class="form-select select2-modal border-slate-200" required>
+                                    class="form-select select2-modal border-slate-200 control-fixed-height" required>
                                     <option value="">Seleccione un proveedor primero...</option>
                                 </select>
                                 <button
@@ -109,14 +107,15 @@
                             </div>
                         </div>
 
-                        <!-- 3. Añadir Producto -->
-                        <div class="col-md-12 col-lg-4 min-w-0">
+                        <!-- 4. Añadir Producto -->
+                        <div class="col min-w-0">
                             <label for="buscadorProductos"
-                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider">
+                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider text-truncate d-block">
                                 <i class="bi bi-search me-1 text-primary"></i> Añadir Producto
                             </label>
                             <div class="input-group input-group-fixed flex-nowrap w-100">
-                                <select id="buscadorProductos" class="form-select select2-modal border-slate-200">
+                                <select id="buscadorProductos"
+                                    class="form-select select2-modal border-slate-200 control-fixed-height">
                                     <option value="">Escribe SKU o nombre...</option>
                                     <?php foreach ($listaProductos as $pr): ?>
                                         <option value="<?= $pr['producto_id'] ?>"
@@ -126,8 +125,8 @@
                                             data-ur="<?= htmlspecialchars($pr['unidad_reporte']) ?>"
                                             data-factor="<?= $pr['factor_conversion'] ?? 1 ?>">
                                             [
-                                            <?= $pr['sku'] ?>]
-                                            <?= $pr['nombre'] ?>
+                                            <?= htmlspecialchars($pr['sku']) ?>]
+                                            <?= htmlspecialchars($pr['nombre']) ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
@@ -143,7 +142,8 @@
                     </div>
 
                     <!-- Tabla de Detalle -->
-                    <div class="table-responsive tabla-scroll-detalle border rounded-4" style="max-height: 200px;">
+                    <div class="table-responsive tabla-scroll-detalle border rounded-4 flex-grow-1 d-flex flex-column"
+                        style="min-height: 220px;">
                         <table class="table table-hover align-middle mb-0" id="tablaDetalle">
                             <thead class="sticky-top">
                                 <tr class="text-body-secondary small text-uppercase">
@@ -167,24 +167,30 @@
                             <small class="text-body-secondary">Utiliza el buscador de arriba para añadir
                                 artículos</small>
                         </div>
-                    </div>
-                    <!-- Resumen del Total -->
-                    <div class="d-flex justify-content-end align-items-center mt-4">
-                        <div class="bg-dark bg-gradient text-white p-3 rounded-4 shadow-sm text-end px-4 min-w-200">
-                            <small class="d-block text-white-50 fw-bold text-uppercase tracking-wider mb-1"
-                                style="font-size: 0.65rem; letter-spacing: 0.8px;">
+
+                        <!-- Fila externa debajo de la tabla alineada a las columnas -->
+                        <div
+                            class="d-flex align-items-center bg-dark bg-gradient text-white mt-auto px-2 py-2 border-top">
+                            <div class="ps-4 text-end fw-bold text-uppercase small text-white-50"
+                                style="width: 80%; letter-spacing: 0.8px;">
                                 Costo Total de Compra
-                            </small>
-                            <div id="costoTotalCompra" class="fw-bolder text-success"
-                                style="font-size: 2rem; line-height: 1;">
-                                $0.00
                             </div>
+                            <div class="text-end pe-2" style="width: 10%;">
+                                <div id="costoTotalCompra" class="fw-bolder text-success"
+                                    style="font-size: 1.5rem; line-height: 1.1;">
+                                    $0.00
+                                </div>
+                            </div>
+                            <div style="width: 10%;"></div>
                         </div>
                     </div>
+
+                    <!-- Resumen del Total -->
+
                 </div>
 
                 <!-- Footer -->
-                <div class="modal-footer border-0 p-4  d-flex justify-content-between align-items-center">
+                <div class="modal-footer border-0 p-4 d-flex justify-content-between align-items-center flex-shrink-0">
                     <button type="button" class="btn btn-outline-secondary rounded-pill px-4 fw-semibold"
                         data-bs-dismiss="modal">
                         Cancelar
@@ -200,11 +206,17 @@
 </div>
 
 <style>
-    /* Ampliación del Modal */
-    @media (min-width: 1200px) {
-        .modal-dialog-custom {
-            max-width: 92% !important;
-        }
+    /* Pantalla completa real en .modal-dialog-custom */
+    .modal-dialog-custom.modal-fullscreen {
+        width: 100vw !important;
+        max-width: none !important;
+        height: 100vh !important;
+        margin: 0 !important;
+    }
+
+    .modal-dialog-custom.modal-fullscreen .modal-content {
+        height: 100%;
+        border-radius: 0 !important;
     }
 
     :root {
@@ -544,7 +556,7 @@
                 <button 
                     type="button"
                     class="btn btn-link text-danger"
-                    onclick="quitarFila(${id})"
+                    onclick="quitarFilaModal(${id})"
                 >
                     <i class="bi bi-trash"></i>
                 </button>
@@ -677,7 +689,8 @@
     // =====================================================
     // ELIMINAR FILA
     // =====================================================
-    function quitarFila(id) {
+    function quitarFilaModal(id) {
+        console.log(id);
         $(`#fila-${id}`).remove();
 
         if (!$('#tablaDetalle tbody tr').length) {

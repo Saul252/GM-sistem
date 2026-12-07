@@ -112,9 +112,20 @@
             color: #d12b21;
         }
 
-        .badge-otro {
-            background: #e9e9ee;
-            color: #555;
+
+        /* Scroll vertical por CSS (no por DataTables) para que encabezado y filas queden alineados */
+        .tabla-scroll {
+            max-height: 65vh;
+            overflow-y: auto;
+            overflow-x: auto;
+        }
+
+        .tabla-scroll thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+
+            box-shadow: 0 1px 0 #e5e5ea;
         }
 
         @media (max-width: 768px) {
@@ -192,7 +203,7 @@
             </div>
 
             <!-- TABLA VALES -->
-            <div class="table-responsive p-0">
+            <div class="table-responsive tabla-scroll p-0">
                 <table class="table table-hover align-middle mb-0" id="tablaVales"
                     style="font-size: 0.95rem; width: 100%;">
                     <thead>
@@ -540,7 +551,7 @@
                     url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json"
                 },
                 data: [],
-                // 🔥 Sin paginación: lista continua con todas las filas
+                // Lista continua: sin paginación. El scroll vertical lo maneja el CSS (.tabla-scroll)
                 paging: false,
                 info: false,
                 columns: [
@@ -590,29 +601,25 @@
                             const activo = String(row.estado || '').toLowerCase() === 'activo';
                             const cod = esc(row.codigo_cupon).replace(/'/g, "\\'");
                             return `
-                        ${activo ? `
-                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill me-1"
-                            onclick="marcarUsado(${row.id}, '${cod}')" title="Marcar como usado">
-                            <i class="fas fa-check-circle"></i>
-                        </button>` : ''}
-                        <button type="button" class="btn btn-sm btn-outline-primary rounded-pill me-1"
-                            onclick="abrirModalEditarVale(${row.id})" title="Ver / Editar">
-                            <i class="fas fa-edit"></i>
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill"
-                            onclick="eliminarVale(${row.id}, '${cod}')" title="Eliminar">
-                            <i class="fas fa-trash"></i>
-                        </button>
-                    `;
+                                ${activo ? `
+                                <button type="button" class="btn btn-sm btn-outline-success rounded-pill me-1"
+                                    onclick="marcarUsado(${row.id}, '${cod}')" title="Marcar como usado">
+                                    <i class="fas fa-check-circle"></i>
+                                </button>` : ''}
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill me-1"
+                                    onclick="abrirModalEditarVale(${row.id})" title="Ver / Editar">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger rounded-pill"
+                                    onclick="eliminarVale(${row.id}, '${cod}')" title="Eliminar">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            `;
                         }
                     }
                 ],
                 order: [[0, "desc"]],
-                // 🔥 Sin pageLength, sin responsive paginado, sin dom de paginación
-                dom: 'rt',
-                scrollY: '65vh',       // opcional: altura máxima con scroll vertical
-                scrollCollapse: true,
-                scroller: false        // sin virtual scrolling: se renderizan todas las filas
+                dom: 'rt'
             });
 
             cargarTablaVales();
@@ -719,7 +726,8 @@
                     btn.innerHTML = htmlOriginal;
                 }
             });
-        });</script>
+        });
+    </script>
 </body>
 
 </html>

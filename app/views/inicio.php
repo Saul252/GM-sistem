@@ -53,8 +53,8 @@ $gruposModulos = [
             ['id' => 'transmutaciones', 'url' => '/cfsistem/app/controllers/transmutacionesController.php', 'icon' => 'bi-arrow-repeat', 'class' => 'text-secondary', 'label' => 'Conversiones'],
             ['id' => 'historialLotes', 'url' => '/cfsistem/app/controllers/lotesHistorialController.php', 'icon' => 'bi-clock-history', 'class' => 'text-body-secondary', 'label' => 'Historial Lotes'],
             ['id' => 'comprasHistorial', 'url' => '/cfsistem/app/controllers/comprasHistorialController.php', 'icon' => 'bi-collection', 'class' => 'text-dark', 'label' => 'Historial Compras'],
-            ['id' => 'vales', 'url' => '/cfsistem/app/controllers/valesController.php', 'icon' => 'bi-coupon', 'class' => 'text-dark', 'label' => 'Vales'],
-            ['id' => 'ofertas', 'url' => '/cfsistem/app/controllers/ofertasController.php', 'icon' => 'bi-badge-ad', 'class' => 'text-dark', 'label' => 'Ofertas'],
+            ['id' => 'vales', 'url' => '/cfsistem/app/controllers/valesController.php', 'icon' => 'bi bi-tags', 'class' => 'text-danger', 'label' => 'Vales'],
+            ['id' => 'ofertas', 'url' => '/cfsistem/app/controllers/ofertasController.php', 'icon' => 'bi-badge-ad', 'class' => 'text-info', 'label' => 'Ofertas'],
         ]
     ],
     [

@@ -56,11 +56,12 @@
         }
 
         .main-content {
-            padding-top: 45px !important;
+
             background-color: var(--bg-main) !important;
         }
 
         .main-card {
+
             background: var(--card-bg);
             border-radius: 20px;
             border: none;
@@ -72,7 +73,8 @@
         .page-header-gradient {
             background: var(--header-gradient);
             color: #ffffff;
-            padding: 1.5rem 2rem;
+            padding: .5rem 2rem;
+            border-radius: 20px;
         }
 
         .card-filter-box {
@@ -181,19 +183,21 @@
     <?php renderizarLayout($paginaActual); ?>
 
     <div class="main-content">
-        <div class="main-card">
-            <form id="formEditarSolicitud">
+        <div class="main-card ">
+            <form id="formEditarSolicitud ">
                 <input type="hidden" id="editar_venta_id" name="cotizacion_id" value="">
 
                 <!-- Encabezado de la Página -->
-                <div class="page-header-gradient d-flex justify-content-between align-items-center p-2">
-                    <div>
-                        <h4 class="fw-bold mb-1 text-white d-flex align-items-center">
-                            <i class="bi bi-cart-check-fill me-2 fs-3"></i> Caja Rapida
-                        </h4>
 
-                    </div>
+                <div class="page-header-gradient d-flex justify-content-between align-items-center ">
+                    <h4 class="fw-bold mb-1 text-white d-flex align-items-center">
+                        <i class="bi bi-cart-check-fill me-2 fs-3"></i> Caja Rapida
+                    </h4>
+                    <button type="button" class="btn btn-danger" onclick="verProductosEnOferta()">
+                        <i class="bi bi-tags me-1"></i> Ofertas
+                    </button>
                 </div>
+
 
                 <div class="p-4">
                     <!-- Controles y Filtros Principal -->
@@ -398,9 +402,7 @@
 
 
                                         <!-- Etiquetas múltiples / ofertas -->
-                                        <button type="button" class="btn btn-primary" onclick="verProductosEnOferta()">
-                                            <i class="bi bi-tags me-1"></i> Promo
-                                        </button>
+
 
                                         <div id="costoTotalCompraEditar"
                                             class="fw-black text-success mb-0 tracking-tight lh-1 ms-auto"

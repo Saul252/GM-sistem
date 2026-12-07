@@ -2,13 +2,13 @@
      MODAL EDITAR SOLICITUD  (prefijo único: edS_)
 ════════════════════════════════════════════════════════════ -->
 <div class="modal fade" id="modalEditarSolicitud" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-custom">
-        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-            <form id="edS_form">
+    <div class="modal-dialog modal-fullscreen modal-dialog-custom">
+        <div class="modal-content border-0 shadow-lg rounded-0 overflow-hidden">
+            <form id="edS_form" class="d-flex flex-column h-100">
                 <input type="hidden" name="edS_solicitud_id" id="edS_solicitud_id">
 
                 <!-- HEADER -->
-                <div class="modal-header border-0 pt-4 px-4 align-items-center">
+                <div class="modal-header border-0 pt-4 px-4 align-items-center flex-shrink-0">
                     <div class="d-flex align-items-center">
                         <div class="bg-warning text-white rounded-3 p-2 me-3 shadow-sm">
                             <i class="bi bi-pencil-square fs-4"></i>
@@ -25,17 +25,19 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
 
-                <div class="modal-body px-4">
-                    <div class="row g-3 mb-4 p-4 rounded-4 shadow-sm align-items-end border">
+                <div class="modal-body px-4 flex-grow-1 overflow-auto d-flex flex-column">
+                    <!-- Fila superior en 1 sola línea en LG+ -->
+                    <div
+                        class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-3 mb-4 p-4 rounded-4 shadow-sm align-items-end border flex-shrink-0">
 
                         <!-- Almacén de Cargo -->
-                        <div class="col-md-6 col-lg-4 min-w-0">
+                        <div class="col min-w-0">
                             <label for="edS_almacen_id"
-                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider">
+                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider text-truncate d-block">
                                 <i class="bi bi-box-seam me-1 text-primary"></i> Almacén de Cargo
                             </label>
-                            <select id="edS_almacen_id" name="edS_almacen_id" class="form-select border-slate-200"
-                                required>
+                            <select id="edS_almacen_id" name="edS_almacen_id"
+                                class="form-select border-slate-200 control-fixed-height" required>
                                 <option value="">Seleccionar ubicación...</option>
                                 <?php foreach ($almacenes as $a): ?>
                                     <option value="<?= $a['id'] ?>"><?= htmlspecialchars($a['nombre']) ?></option>
@@ -44,13 +46,13 @@
                         </div>
 
                         <!-- Proveedor -->
-                        <div class="col-md-6 col-lg-4 min-w-0">
+                        <div class="col min-w-0">
                             <label for="edS_proveedor_id"
-                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider">
+                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider text-truncate d-block">
                                 <i class="bi bi-truck me-1 text-primary"></i> Proveedor
                             </label>
                             <select id="edS_proveedor_id" name="edS_proveedor_id"
-                                class="form-select select2-edS-modal border-slate-200" required>
+                                class="form-select select2-edS-modal border-slate-200 control-fixed-height" required>
                                 <option value="">Seleccionar proveedor...</option>
                                 <?php foreach ($proveedores as $p): ?>
                                     <option value="<?= $p['id'] ?>">
@@ -61,26 +63,26 @@
                         </div>
 
                         <!-- Ubicación / Sucursal -->
-                        <div class="col-md-6 col-lg-4 min-w-0">
+                        <div class="col min-w-0">
                             <label for="edS_ubicacion_proveedor_id"
-                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider">
+                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider text-truncate d-block">
                                 <i class="bi bi-geo-alt me-1 text-primary"></i> Ubicación / Sucursal
                             </label>
                             <select id="edS_ubicacion_proveedor_id" name="edS_ubicacion_proveedor_id"
-                                class="form-select select2-edS-modal border-slate-200">
+                                class="form-select select2-edS-modal border-slate-200 control-fixed-height">
                                 <option value="">Seleccione un proveedor primero...</option>
                             </select>
                         </div>
 
                         <!-- Añadir Producto -->
-                        <div class="col-md-12 col-lg-4 min-w-0">
+                        <div class="col min-w-0">
                             <label for="edS_buscadorProductos"
-                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider">
+                                class="form-label form-label-custom mb-1 text-uppercase tracking-wider text-truncate d-block">
                                 <i class="bi bi-search me-1 text-primary"></i> Añadir Producto
                             </label>
                             <div class="input-group input-group-fixed flex-nowrap w-100">
                                 <select id="edS_buscadorProductos"
-                                    class="form-select select2-edS-modal border-slate-200">
+                                    class="form-select select2-edS-modal border-slate-200 control-fixed-height">
                                     <option value="">Escribe SKU o nombre...</option>
                                     <?php foreach ($listaProductos as $pr): ?>
                                         <option value="<?= $pr['producto_id'] ?>"
@@ -89,7 +91,7 @@
                                             data-um="<?= htmlspecialchars($pr['unidad_medida']) ?>"
                                             data-ur="<?= htmlspecialchars($pr['unidad_reporte']) ?>"
                                             data-factor="<?= $pr['factor_conversion'] ?? 1 ?>">
-                                            [<?= $pr['sku'] ?>] <?= $pr['nombre'] ?>
+                                            [<?= htmlspecialchars($pr['sku']) ?>] <?= htmlspecialchars($pr['nombre']) ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
@@ -102,47 +104,52 @@
                         </div>
                     </div>
 
-                    <!-- Tabla de Detalle -->
-                    <div class="table-responsive border rounded-4">
-                        <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                    <!-- Contenedor de Tabla con Scroll + Fila Total Abajo -->
+                    <div class="border rounded-4 flex-grow-1 d-flex flex-column overflow-hidden"
+                        style="min-height: 260px;">
+                        <div class="table-responsive flex-grow-1" style="max-height: 340px; overflow-y: auto;">
                             <table class="table align-middle mb-0" id="edS_tablaDetalle">
-                                <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
-                                    <tr class="text-body-secondary small uppercase">
-                                        <th class="ps-4" style="width: 45%;">Producto</th>
+                                <thead class="table-light sticky-top" style="z-index: 2;">
+                                    <tr class="text-body-secondary small text-uppercase">
+                                        <th class="ps-4" style="width: 40%;">Producto</th>
                                         <th style="width: 15%;">Cantidad</th>
                                         <th style="width: 15%;">Presentación</th>
-                                        <th style="width: 15%;">P. Unitario</th>
-                                        <th style="width: 15%;">Precio</th>
+                                        <th class="text-end" style="width: 12%;">P. Unitario</th>
+                                        <th class="text-end" style="width: 13%;">Precio</th>
                                         <th style="width: 5%;" class="text-end pe-4"></th>
                                     </tr>
                                 </thead>
                                 <tbody></tbody>
                             </table>
-                        </div>
-                        <div id="edS_emptyState" class="text-center py-5">
-                            <div class="mb-3">
-                                <i class="bi bi-cart-plus opacity-25" style="font-size: 3.5rem;"></i>
-                            </div>
-                            <p class="fw-medium">La lista está vacía</p>
-                            <small>Utiliza el buscador de arriba para añadir artículos</small>
-                        </div>
-                    </div>
 
-                    <!-- Resumen -->
-                    <div class="d-flex justify-content-end align-items-center mt-4">
-                        <div class="bg-dark bg-gradient text-white p-3 rounded-4 shadow-sm text-end px-4 min-w-200">
-                            <small class="d-block text-white-50 fw-bold text-uppercase tracking-wider mb-1"
-                                style="font-size: 0.65rem; letter-spacing: 0.8px;">
+                            <div id="edS_emptyState" class="text-center py-5">
+                                <div class="mb-3">
+                                    <i class="bi bi-cart-plus opacity-25" style="font-size: 3.5rem;"></i>
+                                </div>
+                                <p class="fw-medium">La lista está vacía</p>
+                                <small>Utiliza el buscador de arriba para añadir artículos</small>
+                            </div>
+                        </div>
+
+                        <!-- Fila inferior pegada abajo con el Costo Total -->
+                        <div
+                            class="d-flex align-items-center bg-dark bg-gradient text-white px-3 py-2 border-top flex-shrink-0">
+                            <div class="ps-4 text-end fw-bold text-uppercase small text-white-50"
+                                style="width: 82%; letter-spacing: 0.8px;">
                                 Costo Total de Compra
-                            </small>
-                            <div id="edS_costoTotalCompra" class="fw-bolder text-success"
-                                style="font-size: 2rem; line-height: 1;">
-                                $0.00
                             </div>
+                            <div class="text-end pe-2" style="width: 13%;">
+                                <div id="edS_costoTotalCompra" class="fw-bolder text-success"
+                                    style="font-size: 1.5rem; line-height: 1.1;">
+                                    $0.00
+                                </div>
+                            </div>
+                            <div style="width: 5%;"></div>
                         </div>
                     </div>
 
-                    <div class="alert alert-warning d-flex align-items-center gap-2 mt-3 mb-0" role="alert">
+                    <div class="alert alert-warning d-flex align-items-center gap-2 mt-3 mb-0 flex-shrink-0"
+                        role="alert">
                         <i class="bi bi-info-circle-fill"></i>
                         <div class="small">
                             Los productos eliminados de la tabla se <b>borrarán</b> al guardar.
@@ -152,7 +159,7 @@
                 </div>
 
                 <!-- FOOTER -->
-                <div class="modal-footer border-0 p-4 d-flex justify-content-between align-items-center">
+                <div class="modal-footer border-0 p-4 d-flex justify-content-between align-items-center flex-shrink-0">
                     <button type="button" class="btn btn-outline-secondary rounded-pill px-4 fw-semibold"
                         data-bs-dismiss="modal">
                         Cancelar

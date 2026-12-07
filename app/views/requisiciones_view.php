@@ -1163,28 +1163,28 @@
                             popup: 'rounded-4 border-0 shadow-lg bg-body text-body'
                         }
                     })
-                    then(async (result) => {
-                        let url = '', titulo = '', tipo = 'normal';
+                        .then(async (result) => {
+                            let url = '', titulo = '', tipo = 'normal';
 
-                        if (result.isConfirmed) {
-                            url = `/cfsistem/app/backend/ventas/ticket_venta.php?id=${res.id_venta}`;
-                            titulo = 'Ticket Térmico';
-                            tipo = 'ticket';
-                        } else if (result.isDenied) {
-                            url = `/cfsistem/app/backend/ventas/ticketFormal.php?id=${res.id_venta}`;
-                            titulo = 'Remisión';
-                        }
+                            if (result.isConfirmed) {
+                                url = `/cfsistem/app/backend/ventas/ticket_venta.php?id=${res.id_venta}`;
+                                titulo = 'Ticket Térmico';
+                                tipo = 'ticket';
+                            } else if (result.isDenied) {
+                                url = `/cfsistem/app/backend/ventas/ticketFormal.php?id=${res.id_venta}`;
+                                titulo = 'Remisión';
+                            }
 
-                        if (url !== '') {
-                            VisorCP.abrir(url, titulo, {
-                                tipo,
-                                alCerrar: lanzarEvaluacionVale
-                            });
-                        } else {
-                            // Eligió "Cerrar": también se evalúan las ofertas
-                            await lanzarEvaluacionVale();
-                        }
-                    });
+                            if (url !== '') {
+                                VisorCP.abrir(url, titulo, {
+                                    tipo,
+                                    alCerrar: lanzarEvaluacionVale
+                                });
+                            } else {
+                                // Eligió "Cerrar": también se evalúan las ofertas
+                                await lanzarEvaluacionVale();
+                            }
+                        });
                 } else {
                     Swal.fire({
                         title: 'Error',
