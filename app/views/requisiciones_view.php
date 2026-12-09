@@ -32,6 +32,11 @@
             --table-header-text: #94a3b8;
             --tooltip-bg: #212529;
             --tooltip-text: #ffffff;
+
+            /* Alto de tu navbar superior. Si tu menú es lateral déjalo en 0px */
+            --navbar-h: 0px;
+            /* Margen inferior que quieres dejar bajo el panel de pago */
+            --bottom-gap: 8px;
         }
 
         /* Sobrescritura de variables cuando se activa el Modo Oscuro */
@@ -55,7 +60,6 @@
         }
 
         .main-content {
-
             background-color: var(--bg-main) !important;
         }
 
@@ -66,6 +70,91 @@
             box-shadow: 0 10px 30px var(--card-shadow);
             overflow: hidden;
             transition: background-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        /* =====================================================
+           LAYOUT DE ALTURA COMPLETA (solo escritorio / laptop)
+           Cadena: main-content > main-card > form > .remision-body
+           Cada nivel es columna flex y puede encogerse (min-height:0)
+        ===================================================== */
+        @media (min-width: 992px) {
+            body {
+                padding-bottom: 0;
+            }
+
+            .main-content {
+                height: calc(100vh - var(--navbar-h));
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+                padding-bottom: var(--bottom-gap);
+            }
+
+            .main-card {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            #formEditarSolicitud {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            /* Encabezado, filtros y panel de pago: altura natural */
+            .page-header-gradient,
+            .card-filter-box,
+            .panel-final {
+                flex: 0 0 auto;
+            }
+
+            /* Contenedor del cuerpo: reparte el espacio */
+            .remision-body {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            /* Tarjeta de la tabla: toma TODO el espacio sobrante */
+            .tabla-card {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .tabla-scroll {
+                flex: 1 1 auto;
+                min-height: 0;
+                overflow: auto;
+            }
+        }
+
+        /* Móvil / tablet: flujo normal con scroll de página */
+        @media (max-width: 991.98px) {
+            .tabla-scroll {
+                min-height: 280px;
+                max-height: 55vh;
+                overflow: auto;
+            }
+        }
+
+        /* Cabecera de la tabla fija al hacer scroll, respeta modo oscuro */
+        #tablaDetalleEditar thead th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: var(--bs-tertiary-bg);
+        }
+
+        /* Estado vacío centrado en el espacio disponible */
+        #emptyStateEditar {
+            padding-top: 3rem;
+            padding-bottom: 3rem;
         }
 
         .page-header-gradient {
@@ -194,12 +283,13 @@
                     </button>
                 </div>
 
-                <div class="p-2">
-                    <!-- Controles y Filtros Principal -->
-                    <div class="card-filter-box p-4 mb-2 shadow-sm border-0 rounded-4 ">
-                        <div class="row g-3">
-                            <!-- 1. Almacén -->
+                <div class="p-2 remision-body">
 
+                    <!-- Controles y Filtros Principal -->
+                    <div class="card-filter-box p-4 mb-2 shadow-sm border-0 rounded-4">
+                        <div class="row g-3">
+
+                            <!-- 1. Almacén -->
                             <div class="col-md-6 col-lg-3">
                                 <label class="form-label text-body-secondary fw-semibold small mb-1">
                                     <i class="bi bi-box-seam me-1 text-primary"></i> Almacén de Cargo
@@ -216,6 +306,7 @@
                                     <?php endforeach; ?>
                                 </select>
                             </div>
+
                             <!-- 2. Cliente -->
                             <div class="col-md-6 col-lg-3">
                                 <label class="form-label text-body-secondary fw-semibold small mb-1 text-uppercase">
@@ -225,7 +316,6 @@
                                     <select name="cliente_id_editar" id="cliente_id_editar"
                                         class="form-select border-0 select2-pagina" required>
                                         <option value="">Seleccionar cliente...</option>
-
                                     </select>
                                     <button class="btn btn-primary-light border-0 px-3" type="button"
                                         onclick="abrirModalNuevoCliente()" title="Nuevo Cliente">
@@ -265,13 +355,12 @@
                         </div>
                     </div>
 
-                    <!-- Tabla de Artículos -->
-                    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-2">
-                        <div class="table-responsive" style="min-height:440px !important; max-height: 480px;">
+                    <!-- Tabla de Artículos: ocupa todo el espacio sobrante -->
+                    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-2 tabla-card">
+                        <div class="table-responsive tabla-scroll">
                             <table class="table table-hover align-middle mb-0" id="tablaDetalleEditar">
-                                <thead class=" border-bottom">
+                                <thead class="border-bottom">
                                     <tr class="text-secondary small fw-bold text-uppercase tracking-wider">
-
                                         <th class="ps-4 py-3" style="width: 30%;">Producto</th>
                                         <th style="width: 12%;">Existencias</th>
                                         <th style="width: 12%;">Cantidad</th>
@@ -288,37 +377,34 @@
                             </table>
 
                             <!-- Estado Vacío -->
-                            <div id="emptyStateEditar" class="text-center py-5">
-                                <div class="avatar-icon-box  text-body-secondary mx-auto mb-3">
+                            <div id="emptyStateEditar" class="text-center">
+                                <div class="avatar-icon-box text-body-secondary mx-auto mb-3">
                                     <i class="bi bi-cart-x fs-1 text-secondary opacity-50"></i>
                                 </div>
-                                <h6 class="fw-bold  mb-1">La lista está vacía</h6>
+                                <h6 class="fw-bold mb-1">La lista está vacía</h6>
                                 <p class="text-body-secondary small mb-0">Busca e incluye artículos a esta venta desde
-                                    el panel
-                                    superior</p>
+                                    el panel superior</p>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Sección Inferior: Pagos, Notas y Total -->
                     <!-- ==============================
-     PANEL FINAL DE LA VENTA
-================================ -->
-                    <div class="card border-0 shadow rounded-3 overflow-hidden">
+                         PANEL FINAL DE LA VENTA
+                         (queda pegado abajo de la pantalla)
+                    =============================== -->
+                    <div class="card border-0 shadow rounded-3 overflow-hidden panel-final">
 
                         <div class="card-body p-2 p-lg-3">
 
                             <div class="row g-2 align-items-start">
 
-                                <!-- ==================================
-                 PANEL IZQUIERDO: OBSERVACIONES
-            =================================== -->
+                                <!-- PANEL IZQUIERDO: OBSERVACIONES -->
                                 <div class="col-lg-7">
 
                                     <div class="rounded-3 border bg-body-tertiary px-3 py-2 d-flex flex-column">
 
                                         <!-- Encabezado -->
-                                        <div class="d-flex align-items-center ">
+                                        <div class="d-flex align-items-center">
 
                                             <div class="venta-icono-notas me-2"
                                                 style="width:28px;height:28px;font-size:0.8rem;display:flex;align-items:center;justify-content:center;border-radius:8px;">
@@ -332,48 +418,37 @@
                                                         Agrega información adicional sobre la venta
                                                     </small>
                                                 </h6>
-
-
                                             </div>
 
                                         </div>
 
                                         <!-- Campo -->
                                         <div>
-
                                             <label for="obsVenta"
                                                 class="form-label fw-semibold text-body-secondary mb-1"
                                                 style="font-size:0.7rem;">
-
                                                 Detalles de la operación
                                             </label>
 
                                             <input type="text" value=" " id="obsVenta" name="obsVenta"
                                                 class="form-control form-control-sm venta-observaciones"
                                                 placeholder="Ejemplo: entrega pendiente, instrucciones especiales, comentarios del cliente...">
-
                                         </div>
 
                                         <!-- Texto inferior -->
                                         <div class="d-flex align-items-center mt-2">
-
                                             <i class="bi bi-info-circle me-1 text-primary"
                                                 style="font-size:0.72rem;"></i>
-
                                             <small class="text-body-secondary" style="font-size:0.68rem;">
                                                 Esta información quedará registrada en la venta.
                                             </small>
-
                                         </div>
 
                                     </div>
 
                                 </div>
 
-
-                                <!-- ==================================
-                 PANEL DERECHO: RESUMEN
-            =================================== -->
+                                <!-- PANEL DERECHO: RESUMEN -->
                                 <div class="col-lg-5">
 
                                     <div class="rounded-3 venta-resumen px-3 py-2 d-flex flex-column">
@@ -381,7 +456,7 @@
                                         <!-- Encabezado + Total en la misma línea -->
                                         <div class="d-flex justify-content-between align-items-center mb-2">
 
-                                            <!-- Izquierda: ícono + título + subtítulo + badge -->
+                                            <!-- Izquierda: botón + título + subtítulo + badge -->
                                             <div class="d-flex align-items-center">
 
                                                 <button type="button"
@@ -402,11 +477,8 @@
 
                                                         <span class="badge rounded-pill venta-badge-lista"
                                                             style="font-size:0.55rem;">
-
                                                             <i class="bi bi-check-circle-fill me-1"></i>
-
                                                             Lista
-
                                                         </span>
                                                     </div>
                                                 </div>
@@ -420,7 +492,6 @@
                                                     style="font-size:0.6rem;">
                                                     Monto Total
                                                 </p>
-
 
                                                 <div id="costoTotalCompraEditar"
                                                     class="fw-black text-success tracking-tight"
@@ -464,9 +535,9 @@
 
                         </div>
 
-                    </div>
+                    </div><!-- /panel-final -->
 
-                </div>
+                </div><!-- /remision-body -->
             </form>
         </div>
     </div>
@@ -1140,7 +1211,14 @@
             <i class="bi bi-exclamation-circle-fill me-1"></i> Saldo pendiente registrado en cuenta
         </div>`;
                     }
-
+                    // Función única para evaluar ofertas / generar el vale (evita duplicar la condición)
+                    const lanzarEvaluacionVale = async () => {
+                        if (typeof evaluarOfertasYAbrirCupon === 'function') {
+                            await evaluarOfertasYAbrirCupon();
+                        } else {
+                            console.error('evaluarOfertasYAbrirCupon no está definida (¿se cargó vales.js en esta página?)');
+                        }
+                    };
                     Swal.fire({
                         title: esEntregaTotal ? '¡Venta Exitosa!' : '¡Remision Exitosa!',
                         html: `
@@ -1210,6 +1288,7 @@
                 $btnFinalizar.prop('disabled', false);
             }
         });
+
         // ELIMINAR FILA
         // =====================================================
         function quitarFilaEditar(id) {

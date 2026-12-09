@@ -386,7 +386,7 @@ html, body {
                     iframe.remove();
                     window.__valeImprimiendo = false;
                     window.location.reload();
-                }, 1500);
+                }, 500);
             }
         }, 100);
     }
@@ -493,11 +493,7 @@ html, body {
 
             // Si NINGÚN producto calificó, no se genera vale y se recarga
             if (!participantes.length) {
-                return Swal.fire(
-                    'Sin oferta aplicable',
-                    'Ningún producto cumple con la cantidad mínima de una oferta.',
-                    'info'
-                ).then(recargar);
+                location.reload();
             }
 
             montoTotal = Math.round(montoTotal * 100) / 100;

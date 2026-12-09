@@ -1028,7 +1028,15 @@ error_reporting(E_ALL);
                 $('#print-almacen').text(data.nombre_almacen);
                 $('#print-usuario').text(data.usuario);
                 $('#print-referencia').text(data.referencia || 'Sin referencia');
-                $('#print-fecha_dep').text(data.fecha);
+                const fechaStr = String(data.fecha || '').trim();
+                const soloFecha = fechaStr ? fechaStr.split(/[T\s]/)[0] : '';
+                const [anio, mes, dia] = soloFecha.split('-');
+
+                const fechaDiaMesAnio = (anio && mes && dia)
+                    ? `${dia}/${mes}/${anio}`
+                    : soloFecha;
+
+                $('#print-fecha_dep').text(fechaDiaMesAnio);
                 $('#costo_total').text(montoFormateado);
                 $('#metodo_pago_dep').text(data.metodo_pago);
                 $('#print-numero_venta').text(data.numero_ventas);

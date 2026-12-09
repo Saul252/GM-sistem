@@ -32,11 +32,99 @@ error_reporting(E_ALL);
 <body>
     <?php renderizarLayout($paginaActual); ?>
 
+    <style>
+        /* Alto de tu navbar superior. Si tu menú es lateral déjalo en 0px */
+        :root {
+            --navbar-h: 0px;
+        }
+
+        /* Solo escritorio: en móvil se deja el flujo normal con scroll de página */
+        @media (min-width: 992px) {
+
+            /* El main ocupa toda la altura disponible */
+            .main-content {
+                height: calc(100vh - var(--navbar-h));
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+
+            /* Tarjeta principal: llena el main como columna flex */
+            .main-content>.glass-card {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            /* Encabezado y filtros: altura natural */
+            .hdr-solicitudes,
+            .filtros-solicitudes {
+                flex: 0 0 auto;
+            }
+
+            /* Tarjeta de la tabla: toma todo el espacio sobrante */
+            .tabla-card {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            /* La tabla crece y hace scroll interno */
+            .tabla-scroll {
+                flex: 1 1 auto;
+                min-height: 0;
+                overflow: auto;
+            }
+
+            /* Tarjetas de totales: fijas abajo */
+            .totales-solicitudes {
+                flex: 0 0 auto;
+            }
+        }
+
+        /* Fondo del contenedor de la tabla: se pinta hasta las tarjetas aunque haya pocas filas */
+        .tabla-scroll {
+            background-color: var(--bs-body-bg);
+            border: 1px solid var(--bs-border-color);
+            border-radius: 12px;
+        }
+
+
+
+        /* La cabecera sticky respeta las esquinas redondeadas */
+        #solicitudesTabla thead th:first-child {
+            border-top-left-radius: 12px;
+        }
+
+        #solicitudesTabla thead th:last-child {
+            border-top-right-radius: 12px;
+        }
+
+        /* En móvil, la tabla tiene un alto razonable */
+        @media (max-width: 991.98px) {
+            .tabla-scroll {
+                max-height: 60vh;
+                overflow: auto;
+            }
+        }
+
+        /* Cabecera fija que respeta modo claro/oscuro */
+        #solicitudesTabla thead th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background-color: var(--bs-tertiary-bg);
+        }
+    </style>
+
     <main class="main-content">
 
-        <div class="glass-card p-4 ">
+        <div class="glass-card p-4">
 
-            <div class="row align-items-center">
+            <!-- Encabezado -->
+            <div class="row align-items-center hdr-solicitudes">
                 <div class="col-md-8">
                     <h1 class="h3 fw-bold mb-1">Solicitudes de Compra</h1>
                     <p class="text-body-secondary small">Gestión de requerimientos de materiales</p>
@@ -48,7 +136,8 @@ error_reporting(E_ALL);
                 </div>
             </div>
 
-            <div class="glass-card ">
+            <!-- Filtros -->
+            <div class="glass-card filtros-solicitudes">
 
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <div>
@@ -56,7 +145,6 @@ error_reporting(E_ALL);
                             <i class="bi bi-funnel-fill text-primary me-2"></i>
                             Filtros de búsqueda
                         </h5>
-
                     </div>
                 </div>
 
@@ -64,93 +152,66 @@ error_reporting(E_ALL);
 
                     <!-- Fecha Inicio -->
                     <div class="col-lg-2 col-md-6">
-                        <label class="form-label small fw-bold text-body-secondary text-uppercase">
-                            Inicio
-                        </label>
-
+                        <label class="form-label small fw-bold text-body-secondary text-uppercase">Inicio</label>
                         <input type="date" id="fechaInicio" value="<?= date('Y-m-01') ?>"
                             class="form-control border-0 border border-subtle shadow-sm" style="border-radius:12px;">
                     </div>
 
                     <!-- Fecha Fin -->
                     <div class="col-lg-2 col-md-6">
-                        <label class="form-label small fw-bold text-body-secondary text-uppercase">
-                            Fin
-                        </label>
-
+                        <label class="form-label small fw-bold text-body-secondary text-uppercase">Fin</label>
                         <input type="date" id="fechaFin" value="<?= date('Y-m-d') ?>"
                             class="form-control border-0 border border-subtle shadow-sm" style="border-radius:12px;">
                     </div>
 
                     <!-- Almacén -->
                     <div class="col-lg-3 col-md-6">
-                        <label class="form-label small fw-bold text-body-secondary text-uppercase">
-                            Almacén
-                        </label>
-
+                        <label class="form-label small fw-bold text-body-secondary text-uppercase">Almacén</label>
                         <select id="filtroAlmacen" class="form-select border-0 border border-subtle shadow-sm"
                             style="border-radius:12px;">
                             <?php if (isset($es_admin) && $es_admin): ?>
-
                                 <option value="">Todos los almacenes</option>
                             <?php endif; ?>
                             <?php foreach ($almacenes as $alm): ?>
-
                                 <option value="<?= htmlspecialchars($alm['id']) ?>">
                                     <?= htmlspecialchars($alm['nombre']) ?>
                                 </option>
-
                             <?php endforeach; ?>
-
                         </select>
                     </div>
 
                     <!-- Estado -->
                     <div class="col-lg-2 col-md-6">
-                        <label class="form-label small fw-bold text-body-secondary text-uppercase">
-                            Estado
-                        </label>
-
-
-
+                        <label class="form-label small fw-bold text-body-secondary text-uppercase">Estado</label>
                         <select id="filtroEstado" class="form-select border-light shadow-sm">
                             <option value="">Todos los estados</option>
                             <option value="PENDIENTE">Pendiente</option>
-
                             <option value="RECIBIDO">Recibida</option>
-                            <option value="CANCELADO">CANCELADA</option>
+                            <option value="CANCELADO">Cancelada</option>
                         </select>
-
                     </div>
 
                     <!-- Buscador -->
                     <div class="col-lg-3 col-md-12">
-                        <label class="form-label small fw-bold text-body-secondary text-uppercase">
-                            Buscar
-                        </label>
-
+                        <label class="form-label small fw-bold text-body-secondary text-uppercase">Buscar</label>
                         <div class="input-group shadow-sm">
-
                             <span class="input-group-text border border-subtle border-0">
                                 <i class="bi bi-search text-secondary"></i>
                             </span>
-
                             <input type="text" id="buscadorGeneral" class="form-control border-0 border border-subtle"
                                 placeholder="Folio o Proveedor">
-
                         </div>
                     </div>
 
                 </div>
-
             </div>
 
-            <div class="glass-card p-4">
-                <!-- Contenedor con scroll vertical (max-height) y horizontal -->
-                <div class="table-responsive" style="max-height: 380px; overflow-y: auto; overflow-x: auto;">
+            <!-- Tabla + totales -->
+            <div class="glass-card mt-4 tabla-card">
+
+                <div class="table-responsive tabla-scroll">
                     <table class="table align-middle w-100 mb-0" id="solicitudesTabla">
-                        <!-- sticky-top mantiene la cabecera fija al hacer scroll -->
-                        <thead class="table-light sticky-top" style="top: 0; z-index: 10; background-color: #ffffff;">
+                        <thead>
                             <tr>
                                 <th>Folio</th>
                                 <th>Fecha</th>
@@ -168,7 +229,7 @@ error_reporting(E_ALL);
                 </div>
 
                 <!-- Tarjetas de resumen de totales -->
-                <div class="row g-3 mt-3">
+                <div class="row g-3 mt-3 totales-solicitudes">
                     <div class="col-md-4">
                         <div class="card border-0 shadow-sm rounded-3 bg-danger-subtle">
                             <div class="card-body py-2">
@@ -199,7 +260,10 @@ error_reporting(E_ALL);
                         </div>
                     </div>
                 </div>
-            </div>
+
+            </div><!-- /tabla-card -->
+
+        </div><!-- /glass-card principal -->
 
     </main>
 

@@ -22,8 +22,8 @@ $cotizacionesModel = new cotizacionesModel($conexion);
 $comprobantesPagoModel = new comprobantesPagoModel($conexion);
 $ventasModel = new VentasModel();
 
-protegerPagina('comprobantes'); 
-$paginaActual = 'comprobantes'; 
+protegerPagina('comprobantes');
+$paginaActual = 'comprobantes';
 $almacen_usuario = $_SESSION['almacen_id'] ?? 0;
 $es_admin = ($_SESSION['rol_id'] == 1 || $almacen_usuario == 0);
 
@@ -62,32 +62,33 @@ if (isset($_GET['action']) && $_GET['action'] === 'listarComprobantes') {
     header('Content-Type: application/json; charset=utf-8');
 
     try {
-$almacen = !empty($_GET['almacen']) ? (int)$_GET['almacen'] : 0;
-$vendedor= !empty($_GET['vendedor']) ? (int)$_GET['vendedor'] : null;
+        $almacen = !empty($_GET['almacen']) ? (int) $_GET['almacen'] : 0;
+        $vendedor = !empty($_GET['vendedor']) ? (int) $_GET['vendedor'] : null;
 
-$fechaInicio = !empty($_GET['fechaInicio'])
-    ? $_GET['fechaInicio']
-    : null;
+        $fechaInicio = !empty($_GET['fechaInicio'])
+            ? $_GET['fechaInicio']
+            : null;
 
-$fechaFin = !empty($_GET['fechaFin'])
-    ? $_GET['fechaFin']
-    : null;
+        $fechaFin = !empty($_GET['fechaFin'])
+            ? $_GET['fechaFin']
+            : null;
 
-$estado = !empty($_GET['estado'])
-    ? $_GET['estado']
-    : null;
+        $estado = !empty($_GET['estado'])
+            ? $_GET['estado']
+            : null;
 
-$buscador = !empty($_GET['buscador'])
-    ? trim($_GET['buscador'])
-    : null;
- $comprobantes = $comprobantesPagoModel->listarPorFechas(
-       $es_admin,
-    $almacen,
-    $fechaInicio,
-    $fechaFin,
-    $estado,
-    $buscador,$vendedor
-);
+        $buscador = !empty($_GET['buscador'])
+            ? trim($_GET['buscador'])
+            : null;
+        $comprobantes = $comprobantesPagoModel->listarPorFechas(
+            $es_admin,
+            $almacen,
+            $fechaInicio,
+            $fechaFin,
+            $estado,
+            $buscador,
+            $vendedor
+        );
 
         echo json_encode([
             'status' => 'success',
@@ -110,10 +111,11 @@ $buscador = !empty($_GET['buscador'])
 // 2. ACCIÓN: GUARDAR DEPÓSITO
 // =========================================================================
 if (isset($_GET['action']) && $_GET['action'] === 'guardar') {
-    if (ob_get_level()) ob_clean();
+    if (ob_get_level())
+        ob_clean();
 
     header('Content-Type: application/json; charset=utf-8');
-date_default_timezone_set('America/Mexico_City');
+    date_default_timezone_set('America/Mexico_City');
     try {
         $input = json_decode(file_get_contents('php://input'), true);
         if (!$input) {
@@ -125,15 +127,28 @@ date_default_timezone_set('America/Mexico_City');
             throw new Exception("ID de almacén no válido.");
         }
 
-        $usuario_id = intval($_SESSION['usuario_id'] ?? 1); 
+        $usuario_id = intval($_SESSION['usuario_id'] ?? 1);
         $cliente_id = intval($input['cliente_id'] ?? 0);
         $monto = floatval($input['monto_depositado'] ?? 0);
         $referencia = $input['referencia'] ?? '';
-        $fecha_deposito = $input['fecha'] ?? date('Y-m-d');
-        $metodo=$input['metodo'] ?? 'efectivo';
-        $numero_ventas=$input['numeroventa'] ?? '';
+        $fechaRaw = trim((string) ($input['fecha'] ?? $input['fecha_deposito'] ?? ''));
 
-        $resultado = $comprobantesPagoModel->agregarDeposito($cliente_id, $monto, $usuario_id, $fecha_deposito, $referencia, $almacen_id,$metodo,$numero_ventas);
+        if ($fechaRaw !== '') {
+            $normalizada = str_replace('T', ' ', $fechaRaw);
+            // Si viene sin hora (ej. "2026-12-08"), agrega la hora actual
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $normalizada)) {
+                $normalizada .= ' ' . date('H:i:s');
+            } elseif (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $normalizada)) {
+                $normalizada .= ':00';
+            }
+            $fecha_deposito = $normalizada;
+        } else {
+            $fecha_deposito = date('Y-m-d H:i:s');
+        }
+        $metodo = $input['metodo'] ?? 'efectivo';
+        $numero_ventas = $input['numeroventa'] ?? '';
+
+        $resultado = $comprobantesPagoModel->agregarDeposito($cliente_id, $monto, $usuario_id, $fecha_deposito, $referencia, $almacen_id, $metodo, $numero_ventas);
 
         if ($resultado > 0) {
             echo json_encode([
@@ -158,18 +173,20 @@ date_default_timezone_set('America/Mexico_City');
 // 3. ACCIÓN: ACTUALIZAR COTIZACIÓN
 // =========================================================================
 if (isset($_GET['action']) && $_GET['action'] === 'actualizar') {
-    if (ob_get_level()) ob_clean();
+    if (ob_get_level())
+        ob_clean();
     header('Content-Type: application/json');
     try {
         $id = intval($_POST['id'] ?? 0);
-        
+
         // CORRECCIÓN 1: Manejar como String limpiando espacios extra, no como Entero
-        
-        
-        if ($id <= 0) throw new Exception("ID no válido.");
-        
+
+
+        if ($id <= 0)
+            throw new Exception("ID no válido.");
+
         // Opcional: Validar que la recibido no vaya vacía si es obligatoria
-         if ($comprobantesPagoModel->actualizar($id)) {
+        if ($comprobantesPagoModel->actualizar($id)) {
             // CORRECCIÓN 2: Mensaje correcto para la acción de actualizar
             echo json_encode(['status' => 'success', 'message' => 'Comprobante actualizado correctamente.']);
         } else {
@@ -179,20 +196,23 @@ if (isset($_GET['action']) && $_GET['action'] === 'actualizar') {
         echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
     }
     exit;
-}if (isset($_GET['action']) && $_GET['action'] === 'actualizarAplicado') {
-    if (ob_get_level()) ob_clean();
+}
+if (isset($_GET['action']) && $_GET['action'] === 'actualizarAplicado') {
+    if (ob_get_level())
+        ob_clean();
     header('Content-Type: application/json');
     try {
         $id = intval($_POST['id'] ?? 0);
-        $cantidadAplicada=$_POST['cantidadAplicada'] ?? 0;
-        
+        $cantidadAplicada = $_POST['cantidadAplicada'] ?? 0;
+
         // CORRECCIÓN 1: Manejar como String limpiando espacios extra, no como Entero
-        
-        
-        if ($id <= 0) throw new Exception("ID no válido.");
-        
+
+
+        if ($id <= 0)
+            throw new Exception("ID no válido.");
+
         // Opcional: Validar que la recibido no vaya vacía si es obligatoria
-         if ($comprobantesPagoModel->actualizarAplicado($id,$cantidadAplicada)) {
+        if ($comprobantesPagoModel->actualizarAplicado($id, $cantidadAplicada)) {
             // CORRECCIÓN 2: Mensaje correcto para la acción de actualizar
             echo json_encode(['status' => 'success', 'message' => 'Comprobante actualizado correctamente.']);
         } else {
@@ -214,9 +234,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'obtenerDetalle') {
 
     try {
         $id = intval($_GET['id'] ?? 0);
-        
+
         $detalle = $comprobantesPagoModel->obtenerDetalle($id);
-        
+
         if (!$detalle) {
             echo json_encode([
                 'status' => 'error',
@@ -228,12 +248,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'obtenerDetalle') {
         // Estructura adaptada al 'datos.status' y 'datos.data' que busca tu JS
         echo json_encode([
             'status' => 'success',
-            'data'   => $detalle
+            'data' => $detalle
         ]);
 
     } catch (Throwable $e) {
         echo json_encode([
-            'status' => 'error', 
+            'status' => 'error',
             'message' => 'Error en servidor: ' . $e->getMessage()
         ]);
     }
@@ -244,11 +264,13 @@ if (isset($_GET['action']) && $_GET['action'] === 'obtenerDetalle') {
 // 5. ACCIÓN: ELIMINAR / CANCELAR
 // =========================================================================
 if (isset($_GET['action']) && $_GET['action'] === 'eliminar') {
-    if (ob_get_level()) ob_clean();
+    if (ob_get_level())
+        ob_clean();
     header('Content-Type: application/json');
     try {
         $id = intval($_POST['id'] ?? 0);
-        if ($id <= 0) throw new Exception("ID no válido.");
+        if ($id <= 0)
+            throw new Exception("ID no válido.");
         if ($comprobantesPagoModel->cancelarOrden($id)) {
             echo json_encode(['status' => 'success', 'message' => 'Eliminado.']);
         } else {
@@ -265,7 +287,8 @@ if (isset($_GET['action']) && $_GET['action'] === 'eliminar') {
 // =========================================================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json');
-    if (ob_get_level()) ob_clean();
+    if (ob_get_level())
+        ob_clean();
 
     try {
         $input = json_decode(file_get_contents("php://input"), true);
@@ -283,37 +306,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ventaData = [];
         foreach ($items as $item) {
             $ventaData[] = [
-                'producto_id'        => intval($item['producto_id'] ?? 0),
-                'cantidad'           => floatval($item['cantidadR'] ?? 0),
-                'entrega_hoy'        => floatval($item['entrega_hoy'] ?? 0),
-                'precio_unitario'    => floatval($item['precio_unitario'] ?? 0),
-                'subtotal'           => floatval($item['subtotal'] ?? 0),
-                'almacen_id'         => intval($item['almacen_origen_id'] ?? 0),
-                'almacen_origen_id'  => intval($item['almacen_origen_id'] ?? 0),
-                'cliente_id'         => intval($item['cliente_id'] ?? 0),
-                'usuario_id'         => $id_usuario,
-                'unidadMedida'       => intval($item['unidadMedida'] ?? 0),
-                'observaciones'      => $item['observaciones'] ?? '',
-                'tipo_precio'        => $item['tipo_precio'] ?? '',
-                'monto_pagado'       => floatval($item['monto_pagado'] ?? 0),
-                'metodo_pago'        => $item['metodo_pago'] ?? 'Efectivo',
-                'referencia'         => $item['referencia'] ?? '',
-                'efectivoPagado'     => floatval($item['efectivoPagado'] ?? 0),
-                'descuento'          => floatval($item['descuento'] ?? 0),
-                'monto_usado_favor'  => floatval($item['monto_usado_favor'] ?? 0),
-                'usar_saldo_favor'   => intval($item['usar_saldo_favor'] ?? 0),
-                'total'              => floatval($item['total'] ?? 0)
+                'producto_id' => intval($item['producto_id'] ?? 0),
+                'cantidad' => floatval($item['cantidadR'] ?? 0),
+                'entrega_hoy' => floatval($item['entrega_hoy'] ?? 0),
+                'precio_unitario' => floatval($item['precio_unitario'] ?? 0),
+                'subtotal' => floatval($item['subtotal'] ?? 0),
+                'almacen_id' => intval($item['almacen_origen_id'] ?? 0),
+                'almacen_origen_id' => intval($item['almacen_origen_id'] ?? 0),
+                'cliente_id' => intval($item['cliente_id'] ?? 0),
+                'usuario_id' => $id_usuario,
+                'unidadMedida' => intval($item['unidadMedida'] ?? 0),
+                'observaciones' => $item['observaciones'] ?? '',
+                'tipo_precio' => $item['tipo_precio'] ?? '',
+                'monto_pagado' => floatval($item['monto_pagado'] ?? 0),
+                'metodo_pago' => $item['metodo_pago'] ?? 'Efectivo',
+                'referencia' => $item['referencia'] ?? '',
+                'efectivoPagado' => floatval($item['efectivoPagado'] ?? 0),
+                'descuento' => floatval($item['descuento'] ?? 0),
+                'monto_usado_favor' => floatval($item['monto_usado_favor'] ?? 0),
+                'usar_saldo_favor' => intval($item['usar_saldo_favor'] ?? 0),
+                'total' => floatval($item['total'] ?? 0)
             ];
         }
 
-        $ventaData['descuento']         = floatval($input['descuento'] ?? 0);
-        $ventaData['observaciones']     = $input['observaciones'] ?? '';
-        $ventaData['monto_pagado']      = floatval($input['monto_pagado'] ?? 0);
-        $ventaData['metodo_pago']       = $input['metodo_pago'] ?? 'Efectivo';
-        $ventaData['referencia']        = $input['referencia'] ?? '';
-        $ventaData['efectivoPagado']    = floatval($input['efectivoPagado'] ?? 0);
+        $ventaData['descuento'] = floatval($input['descuento'] ?? 0);
+        $ventaData['observaciones'] = $input['observaciones'] ?? '';
+        $ventaData['monto_pagado'] = floatval($input['monto_pagado'] ?? 0);
+        $ventaData['metodo_pago'] = $input['metodo_pago'] ?? 'Efectivo';
+        $ventaData['referencia'] = $input['referencia'] ?? '';
+        $ventaData['efectivoPagado'] = floatval($input['efectivoPagado'] ?? 0);
         $ventaData['monto_usado_favor'] = floatval($input['monto_usado_favor'] ?? 0);
-        $ventaData['usar_saldo_favor']  = intval($input['usar_saldo_favor'] ?? 0);
+        $ventaData['usar_saldo_favor'] = intval($input['usar_saldo_favor'] ?? 0);
 
         $resultado = $ventasModel->procesarVentaDesdeCotizacion($conexion, $ventaData, $id_usuario);
 
@@ -334,17 +357,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // 7. CARGA DE LA VISTA POR DEFECTO (Único bloque al final)
 // =========================================================================
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && !isset($_GET['action'])) {
-    $almacen_id = intval($_SESSION['almacen_id'] ?? 1); 
+    $almacen_id = intval($_SESSION['almacen_id'] ?? 1);
     try {
-         $almacenes = $almacenesModel->getAlmacenes($almacen_usuario);
+        $almacenes = $almacenesModel->getAlmacenes($almacen_usuario);
         $clientes = $clientesModel->listarTodos($almacen_usuario);
-        $rolAct= $_SESSION['rol_id'];
+        $rolAct = $_SESSION['rol_id'];
 
         $tituloPagina = "Comprobantes de pago";
-        
+
         // El HTML se incluye ÚNICAMENTE aquí, cuando no se pide ninguna acción AJAX.
         require_once __DIR__ . '/../views/comprobantes_pago.php';
-        
+
     } catch (Exception $e) {
         die("Error fatal: " . $e->getMessage());
     }

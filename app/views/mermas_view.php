@@ -13,6 +13,10 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <!-- CSS DataTables Bootstrap 5 -->
     <link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <!-- 🔥 CSS Select2 + tema Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css"
+        rel="stylesheet" />
 
     <?php require_once __DIR__ . '/layout/icono.php' ?>
     <?php if (function_exists('cargarEstilos')) {
@@ -60,7 +64,6 @@
             border-radius: 10px;
             border: 1px solid #d2d2d7;
             padding: 0.6rem 1rem;
-
             transition: all 0.2s ease;
         }
 
@@ -68,7 +71,6 @@
         .form-select:focus {
             border-color: var(--apple-blue);
             box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.1);
-
         }
 
         .btn-apple-danger {
@@ -86,11 +88,33 @@
         }
 
         .stock-badge {
-
             padding: 4px 12px;
             border-radius: 20px;
             font-size: 0.85rem;
             color: #424245;
+        }
+
+        /* 🔥 Ajuste Select2 para que combine con los inputs */
+        .select2-container--bootstrap-5 .select2-selection {
+            border-radius: 10px !important;
+            min-height: 46px;
+            padding: 0.35rem 0.5rem;
+        }
+
+        .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+            line-height: 1.6;
+            padding-left: 0.5rem;
+        }
+
+        .select2-container--bootstrap-5.select2-container--focus .select2-selection {
+            border-color: var(--apple-blue) !important;
+            box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.1) !important;
+        }
+
+        /* Tamaño compacto para los filtros (form-select-sm) */
+        .select2-container--bootstrap-5.select2-container--sm .select2-selection {
+            min-height: 31px;
+            padding: 0.15rem 0.35rem;
         }
 
         @media (max-width: 768px) {
@@ -137,7 +161,9 @@
                             <select name="almacen_id" id="merma_almacen" class="form-select" required>
                                 <option value="">Seleccione...</option>
                                 <?php foreach ($almacenes as $a): ?>
-                                    <option value="<?= $a['id'] ?>"><?= htmlspecialchars($a['nombre']) ?></option>
+                                    <option value="<?= $a['id'] ?>">
+                                        <?= htmlspecialchars($a['nombre']) ?>
+                                    </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -222,7 +248,9 @@
                         <select id="f_almacen" class="form-select form-select-sm  ">
                             <option value="0">Todos los almacenes</option>
                             <?php foreach ($almacenes as $a): ?>
-                                <option value="<?= $a['id'] ?>"><?= htmlspecialchars($a['nombre']) ?></option>
+                                <option value="<?= $a['id'] ?>">
+                                    <?= htmlspecialchars($a['nombre']) ?>
+                                </option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -297,6 +325,8 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+    <!-- 🔥 Select2 (debe ir después de jQuery) -->
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <!-- SCRIPT PRINCIPAL UNIFICADO -->
@@ -304,10 +334,53 @@
         const baseUrlMermas = '/cfsistem/app/controllers/mermasController.php';
         let tablaMermas;
 
+        /* =====================================================================
+           HELPER: Inicializa / re-inicializa Select2 en un <select>
+           - Destruye si ya estaba inicializado
+           - Aplica tema Bootstrap 5
+           ===================================================================== */
+        function initSelect2($el, extraOptions = {}) {
+            if (!$el || !$el.length) return;
+            if ($el.hasClass('select2-hidden-accessible')) {
+                $el.select2('destroy');
+            }
+            $el.select2($.extend({
+                theme: 'bootstrap-5',
+                width: '100%',
+                language: {
+                    noResults: () => 'Sin resultados',
+                    searching: () => 'Buscando...',
+                    inputTooShort: () => 'Escribe para buscar...',
+                    loadingMore: () => 'Cargando más resultados…',
+                    errorLoading: () => 'No se pudieron cargar los resultados'
+                }
+            }, extraOptions));
+        }
+
         $(document).ready(function () {
-            // =========================================================================
-            // 1. INICIALIZACIÓN DE DATATABLES
-            // =========================================================================
+
+            /* =====================================================================
+               0. INICIALIZAR SELECT2 EN TODOS LOS SELECTS
+               ===================================================================== */
+            // --- Formulario nueva merma ---
+            initSelect2($('#merma_almacen'), { placeholder: 'Seleccione almacén...' });
+            initSelect2($('#merma_producto'), { placeholder: 'Seleccione producto...' });
+            initSelect2($('#merma_lote'), { placeholder: 'Seleccione lote...' });
+            initSelect2($('#formMerma select[name="tipo_merma"]'));
+
+            // --- Filtros del historial ---
+            initSelect2($('#f_almacen'));
+            initSelect2($('#f_tipo_merma'));
+            initSelect2($('#f_rango'));
+
+            // Marcar los selects compactos (filtros) con una clase extra opcional
+            $('#f_almacen, #f_tipo_merma, #f_rango')
+                .next('.select2-container')
+                .addClass('select2-container--sm');
+
+            /* =====================================================================
+               1. INICIALIZACIÓN DE DATATABLES
+               ===================================================================== */
             tablaMermas = $('#tablaMermas').DataTable({
                 "language": {
                     "url": "https://cdn.datatables.net/plug-ins/1.13.6/i18n/es-ES.json"
@@ -411,9 +484,10 @@
                 }
             });
 
-            // =========================================================================
-            // 2. RECARGA DINÁMICA AL CAMBIAR FILTROS
-            // =========================================================================
+            /* =====================================================================
+               2. RECARGA DINÁMICA AL CAMBIAR FILTROS
+               (Select2 dispara 'change' sobre el <select> original)
+               ===================================================================== */
             $('#f_almacen, #f_tipo_merma, #f_rango, #f_inicio, #f_fin').on('change', function () {
                 tablaMermas.ajax.reload();
             });
@@ -437,103 +511,133 @@
 
             $('#btnLimpiarFiltros').on('click', function () {
                 $('#f_search').val('');
-                $('#f_almacen').val('0');
-                $('#f_tipo_merma').val('');
-                $('#f_rango').val('todos').trigger('change');
+                $('#f_almacen').val('0').trigger('change.select2');
+                $('#f_tipo_merma').val('').trigger('change.select2');
+                $('#f_rango').val('todos').trigger('change.select2').trigger('change');
                 $('#f_inicio, #f_fin').val('');
                 tablaMermas.ajax.reload();
             });
 
-            // =========================================================================
-            // 3. SELECTS EN CASCADA
-            // =========================================================================
-            const almacenSelect = document.getElementById('merma_almacen');
-            const productoSelect = document.getElementById('merma_producto');
-            const loteSelect = document.getElementById('merma_lote');
-            const cantidadInput = document.getElementById('merma_cantidad');
-            const stockSpan = document.getElementById('stock_disponible');
+            /* =====================================================================
+               3. SELECTS EN CASCADA (con Select2 dinámico)
+               ===================================================================== */
+            const $almacen = $('#merma_almacen');
+            const $producto = $('#merma_producto');
+            const $lote = $('#merma_lote');
+            const $cantidad = $('#merma_cantidad');
+            const $stock = $('#stock_disponible');
             const form = document.getElementById('formMerma');
 
-            if (almacenSelect) {
-                almacenSelect.addEventListener('change', async function () {
-                    const almacenId = this.value;
-                    if (!almacenId) return resetForm();
-                    productoSelect.innerHTML = '<option>Cargando...</option>';
-                    productoSelect.disabled = true;
+            // Al cambiar almacén → recargar productos y resetear lotes
+            $almacen.on('change', async function () {
+                const almacenId = $(this).val();
 
-                    try {
-                        const response = await fetch(`${baseUrlMermas}?action=obtenerProductosAlmacen&almacen_id=${almacenId}`);
-                        const productos = await response.json();
-                        productoSelect.innerHTML = '<option value="">Seleccione producto</option>';
-                        productos.forEach(p => {
-                            const option = new Option(`${p.sku} - ${p.nombre} (Stock: ${p.stock})`, p.id);
-                            productoSelect.appendChild(option);
-                        });
-                        productoSelect.disabled = false;
-                    } catch (e) {
-                        productoSelect.innerHTML = '<option>Error al cargar</option>';
-                    }
-                });
-            }
+                // Siempre resetear lote
+                $lote.empty().append('<option value="">Seleccione producto</option>').prop('disabled', true);
+                initSelect2($lote, { placeholder: 'Seleccione lote...' });
 
-            if (productoSelect) {
-                productoSelect.addEventListener('change', async function () {
-                    const productoId = this.value;
-                    const almacenId = almacenSelect.value;
-                    if (!productoId || !almacenId) return resetLotes();
-                    loteSelect.innerHTML = '<option>Cargando...</option>';
-                    loteSelect.disabled = true;
-
-                    try {
-                        const response = await fetch(`${baseUrlMermas}?action=obtenerLotes&producto_id=${productoId}&almacen_id=${almacenId}`);
-                        const lotes = await response.json();
-                        loteSelect.innerHTML = '<option value="">Seleccione lote</option>';
-                        lotes.forEach(l => {
-                            const option = new Option(`${l.codigo_lote} (Disp: ${l.cantidad_actual})`, l.id);
-                            option.dataset.stock = l.cantidad_actual;
-                            loteSelect.appendChild(option);
-                        });
-                        loteSelect.disabled = false;
-                    } catch (e) {
-                        loteSelect.innerHTML = '<option>Error al cargar</option>';
-                    }
-                });
-            }
-
-            if (loteSelect) {
-                loteSelect.addEventListener('change', function () {
-                    const selectedOption = this.selectedOptions[0];
-                    const stock = parseFloat(selectedOption?.dataset.stock || 0);
-                    stockSpan.textContent = stock.toLocaleString('es-MX', { minimumFractionDigits: 2 });
-                    cantidadInput.max = stock;
-                });
-            }
-
-            function resetForm() {
-                if (productoSelect) {
-                    productoSelect.innerHTML = '<option value="">Seleccione almacén</option>';
-                    productoSelect.disabled = true;
+                if (!almacenId) {
+                    $producto.empty().append('<option value="">Seleccione almacén</option>').prop('disabled', true);
+                    initSelect2($producto, { placeholder: 'Seleccione producto...' });
+                    $stock.text('0');
+                    return;
                 }
-                resetLotes();
-                if (stockSpan) stockSpan.textContent = '0';
-            }
 
-            function resetLotes() {
-                if (loteSelect) {
-                    loteSelect.innerHTML = '<option value="">Seleccione producto</option>';
-                    loteSelect.disabled = true;
+                $producto.empty().append('<option value="">Cargando...</option>').prop('disabled', true);
+                initSelect2($producto, { placeholder: 'Cargando productos...' });
+
+                try {
+                    const response = await fetch(`${baseUrlMermas}?action=obtenerProductosAlmacen&almacen_id=${almacenId}`);
+                    const productos = await response.json();
+
+                    $producto.empty().append('<option value="">Seleccione producto</option>');
+                    productos.forEach(p => {
+                        $producto.append(
+                            $('<option>')
+                                .val(p.id)
+                                .text(`${p.sku} - ${p.nombre} (Stock: ${p.stock})`)
+                        );
+                    });
+                    $producto.prop('disabled', false);
+                    initSelect2($producto, { placeholder: 'Seleccione producto...' });
+                } catch (e) {
+                    console.error(e);
+                    $producto.empty().append('<option value="">Error al cargar</option>');
+                    initSelect2($producto, { placeholder: 'Error al cargar' });
                 }
+            });
+
+            // Al cambiar producto → recargar lotes
+            $producto.on('change', async function () {
+                const productoId = $(this).val();
+                const almacenId = $almacen.val();
+
+                if (!productoId || !almacenId) {
+                    $lote.empty().append('<option value="">Seleccione producto</option>').prop('disabled', true);
+                    initSelect2($lote, { placeholder: 'Seleccione lote...' });
+                    return;
+                }
+
+                $lote.empty().append('<option value="">Cargando...</option>').prop('disabled', true);
+                initSelect2($lote, { placeholder: 'Cargando lotes...' });
+
+                try {
+                    const response = await fetch(`${baseUrlMermas}?action=obtenerLotes&producto_id=${productoId}&almacen_id=${almacenId}`);
+                    const lotes = await response.json();
+
+                    $lote.empty().append('<option value="">Seleccione lote</option>');
+                    lotes.forEach(l => {
+                        const $opt = $('<option>')
+                            .val(l.id)
+                            .text(`${l.codigo_lote} (Disp: ${l.cantidad_actual})`)
+                            .attr('data-stock', l.cantidad_actual);
+                        $lote.append($opt);
+                    });
+                    $lote.prop('disabled', false);
+                    initSelect2($lote, { placeholder: 'Seleccione lote...' });
+                } catch (e) {
+                    console.error(e);
+                    $lote.empty().append('<option value="">Error al cargar</option>');
+                    initSelect2($lote, { placeholder: 'Error al cargar' });
+                }
+            });
+
+            // Al cambiar lote → actualizar stock disponible
+            $lote.on('change', function () {
+                const stock = parseFloat($(this).find('option:selected').data('stock') || 0);
+                $stock.text(stock.toLocaleString('es-MX', { minimumFractionDigits: 2 }));
+                $cantidad.attr('max', stock);
+            });
+
+            /* =====================================================================
+               4. RESET COMPLETO (usado tras guardar)
+               ===================================================================== */
+            function resetFormMerma() {
+                form.reset();
+
+                $almacen.val('').trigger('change.select2');
+                $producto.empty().append('<option value="">Seleccione almacén</option>').prop('disabled', true);
+                initSelect2($producto, { placeholder: 'Seleccione producto...' });
+
+                $lote.empty().append('<option value="">Seleccione producto</option>').prop('disabled', true);
+                initSelect2($lote, { placeholder: 'Seleccione lote...' });
+
+                $stock.text('0');
+                $cantidad.removeAttr('max');
+
+                // El select de tipo_merma vuelve a su valor por defecto
+                initSelect2($('#formMerma select[name="tipo_merma"]'));
             }
 
-            // =========================================================================
-            // 4. GUARDAR MERMA VÍA AJAX Y ACTUALIZAR DATATABLES
-            // =========================================================================
+            /* =====================================================================
+               5. GUARDAR MERMA VÍA AJAX
+               ===================================================================== */
             if (form) {
                 form.addEventListener('submit', async function (e) {
                     e.preventDefault();
 
-                    const stock = parseFloat(stockSpan.textContent.replace(/,/g, '')) || 0;
-                    const cantidad = parseFloat(cantidadInput.value) || 0;
+                    const stock = parseFloat($stock.text().replace(/,/g, '')) || 0;
+                    const cantidad = parseFloat($cantidad.val()) || 0;
 
                     if (cantidad > stock) {
                         Swal.fire({
@@ -579,8 +683,7 @@
                                     showConfirmButton: false
                                 });
 
-                                form.reset();
-                                resetForm();
+                                resetFormMerma();
                                 tablaMermas.ajax.reload();
                             } else {
                                 Swal.fire({
@@ -590,6 +693,7 @@
                                 });
                             }
                         } catch (error) {
+                            console.error(error);
                             Swal.fire({
                                 icon: 'error',
                                 title: 'Error de conexión',

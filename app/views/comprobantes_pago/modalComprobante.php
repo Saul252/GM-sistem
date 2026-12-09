@@ -375,11 +375,11 @@
                         <!-- Fecha Depósito (solo rol 1) -->
                         <?php if ($rolAct == 1): ?>
                             <div class="col-md-4">
-                                <label class="form-label small fw-bold text-secondary mb-2">
-                                    <i class="bi bi-calendar3 me-1"></i> Fecha de Depósito
+                                <label for="fecha_deposito" class="form-label small fw-bold text-secondary mb-2">
+                                    <i class="bi bi-calendar3 me-1"></i> Fecha y Hora de Depósito
                                 </label>
-                                <input type="date" id="fecha_deposito" value="<?= date('Y-m-d') ?>" name="fecha_deposito"
-                                    class="form-control" required>
+                                <input type="datetime-local" id="fecha_deposito" value="<?= date('Y-m-d\TH:i') ?>"
+                                    name="fecha_deposito" class="form-control" required>
                             </div>
                         <?php endif; ?>
 
