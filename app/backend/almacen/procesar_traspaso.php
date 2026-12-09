@@ -113,9 +113,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $lote
         );
         $stmtMov->execute();
-
+        $movimiento_id = $stmtMov->insert_id;
         $conexion->commit();
-        echo json_encode(['status' => 'success', 'message' => 'Envío registrado. Pendiente de recepción en destino.']);
+        echo json_encode([
+            'status' => 'success',
+            'message' => 'Envío registrado. Pendiente de recepción en destino.',
+            'movimiento_id' => $movimiento_id
+        ]);
 
     } catch (Exception $e) {
         $conexion->rollback();

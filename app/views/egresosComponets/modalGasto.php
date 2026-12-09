@@ -1,5 +1,41 @@
+<style>
+    /* ============================================================
+       FIX SCROLL EN iOS: el form queda entre modal-content y modal-body,
+       por eso se vuelve columna flex y solo el body hace scroll
+    ============================================================ */
+    #modalGasto .modal-content {
+        overflow: hidden;
+    }
+
+    #modalGasto .modal-content form {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        max-height: calc(100vh - 1rem);
+        /* respaldo para navegadores viejos */
+        max-height: calc(100dvh - 1rem);
+        /* iOS: alto real visible (barra de Safari) */
+    }
+
+    #modalGasto .modal-body {
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+    }
+
+    /* iOS hace zoom al enfocar campos con letra menor a 16px */
+    @media (max-width: 767.98px) {
+
+        #modalGasto .form-control,
+        #modalGasto .form-select {
+            font-size: 16px;
+        }
+    }
+</style>
+
 <div class="modal fade" id="modalGasto" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <!-- modal-dialog-scrollable: encabezado y pie fijos, el cuerpo hace scroll -->
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content shadow-lg" style="border-radius: 22px;">
             <form id="formNuevoGasto" enctype="multipart/form-data">
                 <div class="modal-header bg-warning text-dark" style="border-radius: 22px 22px 0 0;">
@@ -49,19 +85,17 @@
                                     <option value="">Elija un proveedor...</option>
                                 </select>
 
-                                <!-- Input oculto por defecto (d-none) pero accesible en el DOM/FORM -->
                                 <button class="btn btn-outline-success" type="button"
                                     style="border-radius: 0 12px 12px 0;" onclick="abrirModalNuevoProveedor()">
                                     <i class="bi bi-plus-lg"></i>
                                 </button>
-
                             </div>
+
+                            <!-- Oculto por defecto (d-none). Sin "required": un campo requerido e invisible
+                                 hace fallar el submit sin mensaje; la validación se hace en guardarGasto() -->
                             <input type="text" id="beneficiario" name="beneficiario"
-                                class="form-control border border-subtle d-none "
-                                style="border-radius: 12px 0 0 12px; padding-top: 10px;"
-                                placeholder="Ej: CFE, Gasolinera..." required>
-
-
+                                class="form-control border border-subtle d-none"
+                                style="border-radius: 12px; padding-top: 10px;" placeholder="Ej: CFE, Gasolinera...">
                         </div>
 
                         <div class="col-md-6">
@@ -126,7 +160,7 @@
                             <textarea name="observaciones" class="form-control text-uppercase border border-subtle"
                                 style="border-radius: 12px;" rows="2" placeholder="Notas internas..."></textarea>
 
-                            <!-- 🔹 Cambiado a datetime-local para incluir hora -->
+                            <!-- datetime-local para incluir hora -->
                             <input type="datetime-local" id="fecha" name="fecha" value="<?= date('Y-m-d\TH:i') ?>"
                                 class="form-control border border-subtle mt-2" style="border-radius: 12px;">
                         </div>
@@ -154,7 +188,7 @@
         <div class="modal-content shadow-lg" style="border-radius: 20px;">
             <div class="modal-header">
                 <h6 class="modal-title fw-bold">Nueva Categoría</h6>
-                <button type="button" class="btn-close" onclick="$('#modalNuevaCategoriaGasto').modal('hide')"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body pt-0">
                 <div class="mb-3">
@@ -262,6 +296,15 @@
         document.addEventListener('input', function (e) {
             if (e.target.matches('.cant, .precio')) calcularGasto();
         });
+    });
+
+    // FIX SCROLL iOS / MODALES APILADOS:
+    // al cerrar un modal apilado (ej. "Nueva Categoría") Bootstrap quita 'modal-open' del body
+    // aunque el modal de abajo siga abierto, y el scroll queda bloqueado.
+    document.addEventListener('hidden.bs.modal', function () {
+        if (document.querySelector('.modal.show')) {
+            document.body.classList.add('modal-open');
+        }
     });
 
     function cargarCategorias() {
@@ -419,9 +462,11 @@
         });
     }
 
+    // getOrCreateInstance evita crear una instancia nueva en cada apertura
+    // (instancias duplicadas pueden dejar el body bloqueado)
     function abrirModalGasto() {
         if (modalGastoEl) {
-            new bootstrap.Modal(modalGastoEl).show();
+            bootstrap.Modal.getOrCreateInstance(modalGastoEl).show();
         }
     }
 
@@ -441,8 +486,8 @@
     }
 
     function abrirModalNuevaCategoria() {
-        const modalCat = new bootstrap.Modal(document.getElementById('modalNuevaCategoriaGasto'));
-        modalCat.show();
+        const el = document.getElementById('modalNuevaCategoriaGasto');
+        bootstrap.Modal.getOrCreateInstance(el).show();
     }
 
     function guardarNuevaCategoria() {

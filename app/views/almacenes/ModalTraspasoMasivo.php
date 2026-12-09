@@ -480,25 +480,34 @@
                 }
 
                 if (res.status === 'success') {
-                    await Swal.fire({
-                        icon: 'success',
-                        title: '✅ Traspaso registrado',
-                        html: `<div class="text-start">
-                           <div class="alert alert-light border py-1 px-2 small mb-2">
-                               <i class="bi bi-upc-scan me-1"></i>
-                               Folio: <b>${res.codigo_traspaso}</b>
-                           </div>
-                           <p class="mb-0">${items.length} producto(s) enviados.
-                           Pendiente de recepción en destino.</p>
-                       </div>`,
-                        confirmButtonText: 'Cerrar'
-                    });
+                    if (typeof tmLimpiarCarrito === 'function') {
+                        tmLimpiarCarrito();
+                    }
 
-                    tmLimpiarCarrito();
-                    const inst = bootstrap.Modal.getInstance(document.getElementById('modalTraspasoMasivo'));
+                    const modalEl = document.getElementById('modalTraspasoMasivo');
+                    const inst = modalEl ? bootstrap.Modal.getInstance(modalEl) : null;
                     if (inst) inst.hide();
-                    // location.reload();
-                } else {
+
+                    const idTraspaso = res.id_traspaso_id ?? res.id_traspaso ?? res.data?.id_traspaso_id;
+
+                    if (idTraspaso) {
+                        await mostrarTicketTraspasoMasivo(idTraspaso, res);
+                    } else {
+                        await Swal.fire({
+                            icon: 'success',
+                            title: '✅ Traspaso registrado',
+                            html: `<div class="text-start">
+                <div class="alert alert-light border py-1 px-2 small mb-2">
+                    <i class="bi bi-upc-scan me-1"></i>
+                    Folio: <b>${escaparHtmlTicketMasivo(res.codigo_traspaso || '')}</b>
+                </div>
+                <p class="mb-0">${items.length} producto(s) enviados. Pendiente de recepción en destino.</p>
+            </div>`,
+                            confirmButtonText: 'Cerrar'
+                        });
+                    }
+                }
+                else {
                     // El backend hizo rollback: NO se guardó nada
                     Swal.fire({
                         icon: 'error',
@@ -595,4 +604,115 @@
         origen.addEventListener('change', sync);
         destino.addEventListener('change', sync);
     });
+    async function mostrarTicketTraspasoMasivo(idTraspasoId, resFallback = {}) {
+        const url = `/cfsistem/app/controllers/traspasosController.php?action=obtenerReporteTraspasoMasivo&id_traspaso_id=${encodeURIComponent(idTraspasoId)}`;
+
+        try {
+            const resp = await fetch(url);
+            const reporte = await resp.json();
+
+            if (!reporte || reporte.status !== 'success' || !Array.isArray(reporte.data) || reporte.data.length === 0) {
+                await Swal.fire({
+                    icon: 'success',
+                    title: '✅ Traspaso registrado',
+                    html: `<div class="text-start">
+                    <p class="mb-1">Folio: <b>${escaparHtmlTicketMasivo(resFallback.codigo_traspaso || idTraspasoId)}</b></p>
+                    <small class="text-body-secondary">No se encontraron detalles adicionales para el ticket.</small>
+                </div>`,
+                    confirmButtonText: 'Cerrar'
+                });
+                return;
+            }
+
+            const ticketHtml = construirHtmlTicketTraspasoMasivo(reporte);
+            const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+
+            const resultadoSwal = await Swal.fire({
+                title: 'Ticket de Traspaso Masivo',
+                html: ticketHtml,
+                width: 460,
+                background: isDark ? '#1e2229' : '#ffffff',
+                color: isDark ? '#f8f9fa' : '#212529',
+                showCancelButton: true,
+                confirmButtonText: '<i class="bi bi-printer"></i> Imprimir',
+                cancelButtonText: 'Cerrar'
+            });
+
+            if (resultadoSwal.isConfirmed) {
+                imprimirTicketTraspasoMasivo(ticketHtml);
+            }
+        } catch (err) {
+            console.error('❌ Error al cargar ticket de traspaso masivo:', err);
+            await Swal.fire({
+                icon: 'success',
+                title: '✅ Traspaso registrado',
+                text: `Folio: ${resFallback.codigo_traspaso || idTraspasoId}`,
+                confirmButtonText: 'Cerrar'
+            });
+        }
+    }
+
+    function construirHtmlTicketTraspasoMasivo(reporte) {
+        const items = reporte.data;
+        const primer = items[0];
+        const codigoTraspaso = reporte.codigo_traspaso || primer.codigo_traspaso || primer.id_traspaso_id;
+        const enviadoPor = primer.usuario_envia_nombre || '—';
+        const fechaStr = primer.fecha_traspaso || primer.fecha_movimiento || primer.fecha || '';
+
+
+        const filasHtml = items.map(item =>
+            `
+        <div class="border-bottom py-2 text-start" style="border-bottom-style: dashed !important; border-color: var(--bs-border-color) !important;">
+            <div class="fw-bold" style="font-size: 16px;">${escaparHtmlTicketMasivo(item.nombre_producto)}</div>
+            <div class="mt-1" style="font-size: 14px;">
+                Mov: <b>#${item.movimiento_id}</b>
+                &nbsp;|&nbsp; Lote: <b>${escaparHtmlTicketMasivo(item.nombre_lote)}</b>
+                ${item.lote_id ? `<span class="text-body-secondary" style="font-size: 13px;">(ID: ${item.lote_id})</span>` : ''}
+            </div>
+            <div class="mt-1" style="font-size: 14px;">
+                Cant: <b>${item.cantidad}</b> ${escaparHtmlTicketMasivo(item.unidad_medida || '')}
+                &nbsp;|&nbsp; Factor: <b>${item.factor}</b>
+                &nbsp;|&nbsp; Conv: <b>${(item.cantidad / item.factor) >= 1 ? item.cantidad / item.factor : item.cantidad}</b> ${(item.cantidad / item.factor) >= 1 ? item.unidad_reporte : item.unidad_medida}}
+            </div>
+            ${item.observaciones ? `<div class="text-body-secondary mt-1" style="font-size: 13px;">Obs: ${escaparHtmlTicketMasivo(item.observaciones)}</div>` : ''}
+        </div>
+    `).join('');
+
+        return `
+        <div class="text-body text-start mx-auto px-2 py-2" style="font-family: 'Courier New', Courier, monospace; font-size: 15px; line-height: 1.4; max-width: 400px; background-color: transparent;">
+            <div class="text-center border-bottom pb-2 mb-2" style="border-bottom-style: dashed !important; border-color: var(--bs-border-color) !important;">
+               
+                 <div class="fw-bold" style="font-size: 15px;">${primer.almacen_origen} ==> ${primer.almacen_destino}</div>
+                
+                <div class="mt-1" style="font-size: 14px;">Folio: <b>${escaparHtmlTicketMasivo(codigoTraspaso)}</b></div>
+                ${fechaStr ? `<div class="text-body-secondary" style="font-size: 13px;">Fecha: ${escaparHtmlTicketMasivo(fechaStr)}</div>` : ''}
+                <div class="text-body-secondary" style="font-size: 13px;">Envía: ${escaparHtmlTicketMasivo(enviadoPor)}</div>
+            </div>
+            <div>${filasHtml}</div>
+            <div class="text-center border-top mt-2 pt-2 text-body-secondary" style="border-top-style: dashed !important; border-color: var(--bs-border-color) !important; font-size: 13px;">
+                Total de movimientos/lotes: <b class="text-body" style="font-size: 14px;">${reporte.total_registros ?? items.length}</b>
+            </div>
+        </div>
+    `;
+    }
+
+    function imprimirTicketTraspasoMasivo(html) {
+        const win = window.open('', '_blank', 'width=440,height=650');
+        if (!win) return;
+        win.document.write(`
+        <html>
+        <head><title>Ticket Traspaso Masivo</title></head>
+        <body onload="window.print(); window.close();">${html}</body>
+        </html>
+    `);
+        win.document.close();
+    }
+
+    function escaparHtmlTicketMasivo(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
 </script>

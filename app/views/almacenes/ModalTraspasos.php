@@ -181,6 +181,7 @@
                                         <th>Cant.</th>
                                         <th>Destino</th>
                                         <th>Estado</th>
+                                        <th>Accion</th>
                                     </tr>
                                 </thead>
                                 <tbody id="contenedor-envios">
@@ -508,11 +509,18 @@
                 })
                     .then(res => res.json())
                     .then(data => {
-                        if (data.status === 'success') {
+                        if (data.status !== 'success') {
+                            Swal.fire('Error', data.message, 'error');
+                            return;
+                        }
+
+                        const movimientoId = data.movimiento_id ?? data.id ?? data.data?.movimiento_id;
+
+                        if (movimientoId) {
+                            mostrarTicketTraspaso(movimientoId, data.message);
+                        } else {
                             Swal.fire('¡Enviado!', data.message, 'success')
                                 .then(() => location.reload());
-                        } else {
-                            Swal.fire('Error', data.message, 'error');
                         }
                     })
                     .catch(err => {
@@ -522,6 +530,100 @@
             }
         });
     });
+    function mostrarTicketTraspaso(movimientoId, mensajeFallback = 'Traspaso registrado correctamente') {
+        const url = `/cfsistem/app/controllers/traspasosController.php?action=obtenerReporteLotesPorReferencia&movimiento_id=${encodeURIComponent(movimientoId)}`;
+
+        fetch(url)
+            .then(res => res.json())
+            .then(reporte => {
+                if (!reporte || reporte.status !== 'success' || !Array.isArray(reporte.data) || reporte.data.length === 0) {
+                    Swal.fire('¡Enviado!', mensajeFallback, 'success')
+                        .then(() => location.reload());
+                    return;
+                }
+
+                const ticketHtml = construirHtmlTicketTraspaso(reporte);
+
+                Swal.fire({
+                    title: 'Ticket de Traspaso',
+                    html: ticketHtml,
+                    width: 400,
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="bi bi-printer"></i> Imprimir',
+                    cancelButtonText: 'Cerrar'
+                }).then(res => {
+                    if (res.isConfirmed) {
+                        imprimirTicketTraspaso(ticketHtml);
+                    }
+                    location.reload();
+                });
+            })
+            .catch(err => {
+                console.error("❌ Error al cargar reporte de traspaso:", err);
+                Swal.fire('¡Enviado!', mensajeFallback, 'success')
+                    .then(() => location.reload());
+            });
+    }
+
+    function construirHtmlTicketTraspaso(reporte) {
+        const items = reporte.data;
+        const primer = items[0];
+        const enviadoPor = primer.usuario_envia_nombre || '—';
+        const fechaStr = primer.fecha || '';
+
+        const filasHtml = items.map(item => `
+        <div class="border-bottom py-2 text-start" style="border-bottom-style: dashed !important; border-color: var(--bs-border-color) !important;">
+            <div class="fw-bold" style="font-size: 16px;">${escaparHtmlTicket(item.nombre_producto)}</div>
+            <div class="mt-1" style="font-size: 14px;">
+                Lote: <b>${escaparHtmlTicket(item.nombre_lote)}</b>
+                ${item.lote_id ? `<span class="text-body-secondary" style="font-size: 13px;">(ID: ${item.lote_id})</span>` : ''}
+            </div>
+            <div class="mt-1" style="font-size: 14px;">
+                Cant: <b>${item.cantidad}</b> ${escaparHtmlTicket(item.unidad_medida || '')}
+                &nbsp;|&nbsp; Factor: <b>${item.factor}</b>
+                &nbsp;|&nbsp; Conv: <b>${(item.cantidad / item.factor) >= 1 ? item.cantidad / item.factor : item.cantidad}</b> ${(item.cantidad / item.factor) >= 1 ? item.unidad_reporte : item.unidad_medida}}
+           
+                </div>
+            ${item.observaciones ? `<div class="text-body-secondary mt-1" style="font-size: 13px;">Obs: ${escaparHtmlTicket(item.observaciones)}</div>` : ''}
+        </div>
+    `).join('');
+
+        return `
+        <div class="text-body text-start mx-auto px-2 py-2" style="font-family: 'Courier New', Courier, monospace; font-size: 15px; line-height: 1.4; max-width: 380px; background-color: transparent;">
+            <div class="text-center border-bottom pb-2 mb-2" style="border-bottom-style: dashed !important; border-color: var(--bs-border-color) !important;">
+            
+                 <div class="fw-bold" style="font-size: 15px;">${primer.almacen_origen} ==> ${primer.almacen_destino}</div>
+                
+                <div class="mt-1" style="font-size: 14px;">Mov: #${primer.movimiento_id}</div>
+                ${fechaStr ? `<div class="text-body-secondary" style="font-size: 13px;">Fecha: ${escaparHtmlTicket(fechaStr)}</div>` : ''}
+                <div class="text-body-secondary" style="font-size: 13px;">Envía: ${escaparHtmlTicket(enviadoPor)}</div>
+            </div>
+            <div>${filasHtml}</div>
+            <div class="text-center border-top mt-2 pt-2 text-body-secondary" style="border-top-style: dashed !important; border-color: var(--bs-border-color) !important; font-size: 13px;">
+                Total de registros: <b class="text-body" style="font-size: 14px;">${reporte.total_registros ?? items.length}</b>
+            </div>
+        </div>
+    `;
+    }
+    function imprimirTicketTraspaso(html) {
+        const win = window.open('', '_blank', 'width=420,height=600');
+        if (!win) return;
+        win.document.write(`
+        <html>
+        <head><title>Ticket de Traspaso</title></head>
+        <body onload="window.print(); window.close();">${html}</body>
+        </html>
+    `);
+        win.document.close();
+    }
+
+    function escaparHtmlTicket(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
 </script>
 <script src="/cfsistem/app/backend/js/cargar_traspasos.js"></script>
 <script src="/cfsistem/app/backend/js/aceptar_arribo.js"></script>

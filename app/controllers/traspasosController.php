@@ -160,6 +160,7 @@ try {
             }
 
             break;
+
         case 'recibirTraspasoMasivo':
 
             // 🔹 Validar método POST
@@ -196,6 +197,75 @@ try {
                 echo json_encode([
                     'status' => 'success',
                     'message' => $resultado['message']
+                ]);
+            } else {
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => $resultado['message']
+                ]);
+            }
+
+            break;
+        case 'obtenerReporteTraspasoMasivo':
+
+            $id_traspaso_id = $_GET['id_traspaso_id']
+                ?? ($_GET['id_traspaso']
+                    ?? ($_GET['id'] ?? 0));
+
+            if (!$id_traspaso_id) {
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'ID de traspaso requerido'
+                ]);
+                exit;
+            }
+
+            $resultado = $modelo->obtenerReporteTraspasoMasivo(
+                intval($id_traspaso_id)
+            );
+
+            if ($resultado['status']) {
+                echo json_encode([
+                    'status' => 'success',
+                    'id_traspaso_id' => $resultado['id_traspaso_id'],
+                    'codigo_traspaso' => $resultado['codigo_traspaso'],
+                    'total_registros' => $resultado['total_registros'],
+                    'data' => $resultado['data']
+                ]);
+            } else {
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => $resultado['message']
+                ]);
+            }
+
+            break;
+        case 'obtenerReporteLotesPorReferencia':
+
+            // 🔹 Validar método POST
+
+
+            $movimiento_id = $_GET['movimiento_id'] ?? ($_GET['id'] ?? 0);
+
+            if (!$movimiento_id) {
+                echo json_encode([
+                    'status' => 'error',
+                    'message' => 'ID de referencia requerido'
+                ]);
+                exit;
+            }
+
+            // 🔹 Ejecutar lógica en el modelo
+            $resultado = $modelo->obtenerReporteLotesPorReferencia(
+                intval($movimiento_id)
+            );
+
+            // 🔹 Respuesta JSON estándar
+            if ($resultado['status']) {
+                echo json_encode([
+                    'status' => 'success',
+                    'total_registros' => $resultado['total_registros'],
+                    'data' => $resultado['data']
                 ]);
             } else {
                 echo json_encode([

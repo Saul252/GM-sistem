@@ -184,7 +184,7 @@
 
     <div class="main-content">
         <div class="main-card ">
-            <form id="formEditarSolicitud ">
+            <form id="formEditarSolicitud">
                 <input type="hidden" id="editar_venta_id" name="cotizacion_id" value="">
 
                 <!-- Encabezado de la Página -->

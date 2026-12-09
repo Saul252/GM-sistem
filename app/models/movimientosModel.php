@@ -1040,4 +1040,173 @@ JOIN almacenes a
             ];
         }
     }
+    public function obtenerReporteLotesPorReferencia($movimiento_id)
+    {
+        try {
+            $movimientoId = (int) $movimiento_id;
+            if ($movimientoId <= 0) {
+                throw new Exception("El referencia_id proporcionado no es válido.");
+            }
+
+            $sql = "
+            SELECT
+            a.nombre as almacen_origen,
+            a2.nombre as almacen_destino,
+              
+                m.id AS movimiento_id,
+               
+                m.fecha,
+               
+                m.cantidad,
+                m.observaciones,
+               
+               
+                p.nombre AS nombre_producto,
+                p.unidad_medida,
+                p.unidad_reporte,
+                p.factor_conversion AS factor,
+                ls.id AS lote_id,
+                ls.codigo_lote AS nombre_lote,
+                
+                
+              
+               
+              
+                u.nombre AS usuario_envia_nombre
+            FROM movimientos m
+            INNER JOIN lotes_stock ls
+                ON ls.id = m.referencia_id
+            INNER JOIN productos p
+                ON p.id = m.producto_id
+            LEFT JOIN usuarios u
+                ON u.id = m.usuario_envia_id
+                 INNER JOIN  almacenes a on m.almacen_origen_id=a.id
+                   INNER JOIN  almacenes a2 on m.almacen_destino_id=a2.id
+            WHERE m.id = ?
+            ORDER BY m.id ASC, ls.id ASC
+        ";
+
+            $stmt = $this->db->prepare($sql);
+            if (!$stmt) {
+                throw new Exception("Error al preparar la consulta del reporte: " . $this->db->error);
+            }
+
+            $stmt->bind_param("i", $movimientoId);
+            $stmt->execute();
+            $resultado = $stmt->get_result();
+
+            $detalle = [];
+            while ($row = $resultado->fetch_assoc()) {
+                $cantidad = (float) ($row['cantidad'] ?? 0);
+                $factor = (float) ($row['factor'] ?? 1);
+
+                $row['cantidad'] = $cantidad;
+                $row['factor'] = $factor;
+                $row['cantidad_convertida'] = $cantidad * $factor;
+
+                $detalle[] = $row;
+            }
+            $stmt->close();
+
+            return [
+                'status' => true,
+                'total_registros' => count($detalle),
+                'data' => $detalle
+            ];
+
+        } catch (Exception $e) {
+            error_log("ERROR obtenerReporteLotesPorReferencia: " . $e->getMessage());
+            return [
+                'status' => false,
+                'message' => $e->getMessage(),
+                'data' => []
+            ];
+        }
+    }
+    public function obtenerReporteTraspasoMasivo($id_traspaso_id)
+    {
+        try {
+            $idTraspaso = (int) $id_traspaso_id;
+            if ($idTraspaso <= 0) {
+                throw new Exception("El id_traspaso_id proporcionado no es válido.");
+            }
+
+            $sql = "
+            SELECT
+            a.nombre as almacen_origen,
+            a2.nombre as almacen_destino,
+              
+                tm.id_traspaso_id,
+                tm.codigo_traspaso,
+               
+                m.fecha AS fecha_traspaso,
+                m.id AS movimiento_id,
+               
+               
+                m.cantidad,
+                m.observaciones,
+               
+                p.nombre AS nombre_producto,
+                p.unidad_medida,
+                p.unidad_reporte,
+                p.factor_conversion AS factor,
+                ls.id AS lote_id,
+                ls.codigo_lote AS nombre_lote,
+              
+                
+                u.nombre AS usuario_envia_nombre
+            FROM traspaso_masivo tm
+            INNER JOIN movimientos m
+                ON m.id = tm.movimiento_id
+            INNER JOIN lotes_stock ls
+                ON ls.id = m.referencia_id
+            INNER JOIN productos p
+                ON p.id = m.producto_id
+                 INNER JOIN  almacenes a on m.almacen_origen_id=a.id
+                   INNER JOIN  almacenes a2 on m.almacen_destino_id=a2.id
+            LEFT JOIN usuarios u
+                ON u.id = m.usuario_envia_id
+            WHERE tm.id_traspaso_id = ?
+            ORDER BY m.id ASC, ls.id ASC, tm.id ASC
+        ";
+
+            $stmt = $this->db->prepare($sql);
+            if (!$stmt) {
+                throw new Exception("Error al preparar el reporte de traspaso masivo: " . $this->db->error);
+            }
+
+            $stmt->bind_param("i", $idTraspaso);
+            $stmt->execute();
+            $resultado = $stmt->get_result();
+
+            $detalle = [];
+            while ($row = $resultado->fetch_assoc()) {
+                $cantidad = (float) ($row['cantidad'] ?? 0);
+                $factor = (float) ($row['factor'] ?? 1);
+
+                $row['cantidad'] = $cantidad;
+                $row['factor'] = $factor;
+                $row['cantidad_convertida'] = $cantidad * $factor;
+
+                $detalle[] = $row;
+            }
+            $stmt->close();
+
+            return [
+                'status' => true,
+                'id_traspaso_id' => $idTraspaso,
+                'codigo_traspaso' => $detalle[0]['codigo_traspaso'] ?? null,
+                'total_registros' => count($detalle),
+                'data' => $detalle
+            ];
+
+        } catch (Exception $e) {
+            error_log("ERROR obtenerReporteTraspasoMasivo: " . $e->getMessage());
+            return [
+                'status' => false,
+                'message' => $e->getMessage(),
+                'data' => []
+            ];
+        }
+    }
 }

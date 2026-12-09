@@ -1,6 +1,6 @@
 <div id="compraDetalle_seccionImpresion">
-    <div class="modal fade" id="compraDetalle_modalPrincipal" tabindex="-1" aria-hidden="true" data-bs-focus="false">
-        <div class="modal-dialog modal-xl">
+    <div class="modal fade" id="compraDetalle_modalPrincipal " tabindex="-1" aria-hidden="true" data-bs-focus="false">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
                 <div class="modal-body p-0" id="compraDetalle_contenedorContenido"></div>
                 <div class="modal-footer border-0  justify-content-center">

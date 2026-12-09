@@ -354,6 +354,36 @@
         .dataTables_scrollBody thead {
             visibility: collapse !important;
         }
+
+        /* iOS Safari: modal scrollable + viewport dinámico */
+        @supports (-webkit-touch-callout: none) {
+            .modal-dialog {
+                /* iOS necesita margen para que el modal no toque el notch ni el home indicator */
+                margin: max(0.5rem, env(safe-area-inset-top)) auto max(0.5rem, env(safe-area-inset-bottom)) auto;
+            }
+
+            .modal-content {
+                /* La clave: altura dinámica del viewport, no 100vh */
+                max-height: calc(100dvh - 1rem);
+            }
+
+            .modal-body {
+                overflow-y: auto !important;
+                -webkit-overflow-scrolling: touch;
+                overscroll-behavior: contain;
+            }
+        }
+
+        /* Fallback para navegadores sin dvh */
+        .modal-dialog.modal-dialog-scrollable .modal-content {
+            max-height: calc(100vh - 1rem);
+        }
+
+        @supports (height: 100dvh) {
+            .modal-dialog.modal-dialog-scrollable .modal-content {
+                max-height: calc(100dvh - 1rem);
+            }
+        }
     </style>
 </head>
 

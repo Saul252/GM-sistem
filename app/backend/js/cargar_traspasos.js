@@ -210,36 +210,41 @@ function cargarTraspasos() {
                             : (mov.estado === 'Cancelado' ? 'bg-secondary' : 'bg-warning text-dark');
 
                         const progreso = `${mov.recibidos || 0}/${mov.total_productos}`;
+                        const codigoSeguro = escaparHtmlTicketMasivo(mov.codigo_traspaso || ('#' + mov.id_traspaso_id));
 
                         contenedorEnvios.innerHTML += `
-                            <tr class="table-light">
-                                <td>
-                                    <span class="badge bg-primary me-1">MASIVO</span><br>
-                                    <small class="text-body-secondary">${mov.fecha}</small>
-                                </td>
-                                <td>
-                                    <div class="fw-bold">${mov.codigo_traspaso || ('#' + mov.id_traspaso_id)}</div>
-                                    <div class="small text-body-secondary">
-                                        ${mov.total_productos} producto(s) — a <b>${mov.destino}</b>
-                                    </div>
-                                    ${renderProductosMasivo(mov.productos_lista, mov.id_traspaso_id)}
-                                </td>
-                                <td>
-                                    ${cantDisplay}<br>
-                                    <small class="text-body-secondary" style="font-size:0.7rem">
-                                        Total: ${mov.cant_total} pzas
-                                    </small>
-                                </td>
-                                <td>${mov.destino}</td>
-                                <td>
-                                    <span class="badge ${badgeClass}">${mov.estado}</span>
-                                    <br>
-                                    <small class="text-body-secondary" style="font-size:0.7rem">
-                                        <i class="bi bi-box-seam"></i> ${progreso} recibidos
-                                    </small>
-                                </td>
-                            </tr>
-                        `;
+            <tr>
+                <td>
+                    <span class="badge bg-primary me-1">MASIVO</span><br>
+                    <small class="text-body-secondary">${escaparHtmlTicketMasivo(mov.fecha || '')}</small>
+                </td>
+                <td>
+                    <div class="fw-bold">${codigoSeguro}</div>
+                    <div class="small text-body-secondary">
+                        ${mov.total_productos} producto(s) — a <b>${escaparHtmlTicketMasivo(mov.destino || '')}</b>
+                    </div>
+                    ${renderProductosMasivo(mov.productos_lista, mov.id_traspaso_id)}
+                </td>
+                <td>
+                    ${cantDisplay}<br>
+                    <small class="text-body-secondary" style="font-size:0.7rem">
+                        Total: ${mov.cant_total} pzas
+                    </small>
+                </td>
+                <td>${escaparHtmlTicketMasivo(mov.destino || '')}</td>
+                <td>
+                    <span class="badge ${badgeClass}">${escaparHtmlTicketMasivo(mov.estado || '')}</span><br>
+                    <small class="text-body-secondary" style="font-size:0.7rem">
+                        <i class="bi bi-box-seam"></i> ${progreso} recibidos
+                    </small>
+                </td>
+                <td>
+                    <button type="button" class="btn btn-sm btn-success" onclick="mostrarTicketTraspasoMasivo(${Number(mov.id_traspaso_id)}, {})">
+                        <i class="bi bi-printer"></i> Imprimir
+                    </button>
+                </td>
+            </tr>
+        `;
                     } else {
                         // ============================
                         // ENVÍO INDIVIDUAL
@@ -253,23 +258,30 @@ function cargarTraspasos() {
                             ? 'bg-success'
                             : 'bg-warning text-dark';
 
+                        const movId = Number(mov.movimiento_id ?? mov.id);
+
                         contenedorEnvios.innerHTML += `
-                            <tr>
-                                <td>
-                                    <span class="badge bg-secondary me-1">INDIVIDUAL</span><br>
-                                    <small class="text-body-secondary">${mov.fecha}</small>
-                                </td>
-                                <td>${mov.producto}</td>
-                                <td>
-                                    ${cantDisplay}<br>
-                                    <small class="text-body-secondary" style="font-size:0.7rem">
-                                        Total: ${mov.cantidad} pzas
-                                    </small>
-                                </td>
-                                <td>${mov.destino}</td>
-                                <td><span class="badge ${badgeClass}">${mov.estado}</span></td>
-                            </tr>
-                        `;
+            <tr>
+                <td>
+                    <span class="badge bg-secondary me-1">INDIVIDUAL</span><br>
+                    <small class="text-body-secondary">${escaparHtmlTicketMasivo(mov.fecha || '')}</small>
+                </td>
+                <td>${escaparHtmlTicketMasivo(mov.producto || '')}</td>
+                <td>
+                    ${cantDisplay}<br>
+                    <small class="text-body-secondary" style="font-size:0.7rem">
+                        Total: ${mov.cantidad} pzas
+                    </small>
+                </td>
+                <td>${escaparHtmlTicketMasivo(mov.destino || '')}</td>
+                <td><span class="badge ${badgeClass}">${escaparHtmlTicketMasivo(mov.estado || '')}</span></td>
+                <td>
+                    <button type="button" class="btn btn-sm btn-success" onclick="mostrarTicketTraspaso(${movId}, '')">
+                        <i class="bi bi-printer"></i> Imprimir
+                    </button>
+                </td>
+            </tr>
+        `;
                     }
                 });
             }
