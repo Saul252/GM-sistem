@@ -872,24 +872,29 @@
             recalculandoFila = false;
         }
     }
-
     function calcularPreciosugerido(select) {
         const fila = select.closest('tr');
+        const inputCant = fila.querySelector('.cantidad');   // ajusta al nombre real de tu clase
         const inputPrecio = fila.querySelector('.precio-unitario');
         const inputtotal = fila.querySelector('.precio-total');
         const unidadSelect = fila.querySelector('.unidad-select');
         const tipoSelect = fila.querySelector('.tipoPrecio-select');
 
         const unidadOption = unidadSelect.options[unidadSelect.selectedIndex];
-        const tipoOption = tipoSelect.options[tipoSelect.selectedIndex] ?? 0;
+        const tipoOption = tipoSelect.options[tipoSelect.selectedIndex];
 
         const equivalencia = Number(unidadOption?.dataset.equivalencia || 1);
-        const precioBase = Number(tipoOption?.dataset.precio || 0) ?? 0;
+        const precioBase = Number(tipoOption?.dataset.precio || 0);
+
+        const cantidadLeida = parseFloat(inputCant?.value);
+        const cantidad = isNaN(cantidadLeida) ? 1 : cantidadLeida;   // respeta lo que escribió el usuario
+
         const sugerido = equivalencia > 0 ? (precioBase / equivalencia) : precioBase;
 
         inputPrecio.value = sugerido.toFixed(2);
-        inputtotal.value = sugerido.toFixed(2);
+        inputtotal.value = (sugerido * cantidad).toFixed(2);
 
+        // Total general de la cotización
         let totaLCompra = 0;
         document.querySelectorAll('.precio-total').forEach(el => {
             totaLCompra += parseFloat(el.value) || 0;

@@ -14,8 +14,7 @@ $almacenModel = new AlmacenModel($conexion);
 $ofertaModel = new OfertaModel($conexion);
 
 // Ajusta el nombre del permiso según tu sistema de roles/menú
-$paginaActual = 'ofertas';
-protegerPagina('ofertas');
+
 
 // Helper local para respuestas JSON limpias
 function responderJson($payload, $statusCode = 200)
