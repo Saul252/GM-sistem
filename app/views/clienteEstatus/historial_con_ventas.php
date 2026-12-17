@@ -451,9 +451,53 @@
                                 ?>
                                 <!-- FILA PRINCIPAL DE LA VENTA -->
                                 <tr class="venta-row p-4">
+                                    <?php
+                                    if (!function_exists('formatearAntiguedadFecha')) {
+                                        function formatearAntiguedadFecha(?string $fechaRaw): array
+                                        {
+                                            if (empty($fechaRaw)) {
+                                                return ['fecha' => '—', 'relativo' => '', 'vencido' => false];
+                                            }
+
+                                            $tz = new DateTimeZone(date_default_timezone_get());
+                                            $fechaObj = new DateTime($fechaRaw, $tz);
+                                            $hoyObj = new DateTime('today', $tz);
+                                            $fechaSoloDia = (clone $fechaObj)->setTime(0, 0, 0);
+
+                                            $dias = (int) $fechaSoloDia->diff($hoyObj)->days;
+
+                                            if ($fechaSoloDia < $hoyObj) {
+                                                $relativo = $dias === 1 ? 'Hace 1 día' : "Hace {$dias} días";
+                                                $vencido = true;
+                                            } elseif ($fechaSoloDia > $hoyObj) {
+                                                $relativo = $dias === 1 ? 'En 1 día' : "En {$dias} días";
+                                                $vencido = false;
+                                            } else {
+                                                $relativo = 'Hoy';
+                                                $vencido = false;
+                                            }
+
+                                            return [
+                                                'fecha' => $fechaObj->format('d/m/Y'),
+                                                'relativo' => $relativo,
+                                                'vencido' => $vencido,
+                                            ];
+                                        }
+                                    }
+
+                                    $infoFecha = formatearAntiguedadFecha($v['fecha'] ?? null);
+                                    ?>
                                     <td class="ps-3">
-                                        <small
-                                            class="text-body-secondary"><?= date('d/m/Y', strtotime($v['fecha'])) ?></small>
+                                        <div class="d-flex flex-column">
+                                            <small
+                                                class="text-body-secondary"><?= htmlspecialchars($infoFecha['fecha']) ?></small>
+                                            <?php if ($infoFecha['relativo'] !== ''): ?>
+                                                <small
+                                                    class="fw-semibold <?= $infoFecha['vencido'] ? 'text-danger' : 'text-body-secondary' ?>">
+                                                    ( <?= htmlspecialchars($infoFecha['relativo']) ?>)
+                                                </small>
+                                            <?php endif; ?>
+                                        </div>
                                     </td>
 
                                     <td>

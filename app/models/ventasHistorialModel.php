@@ -241,7 +241,22 @@ class VentaHistorialModel
         }
 
         // Consulta limpia: Únicamente historial_pagos y ventas
-        $sql = "SELECT hit.*, 
+        $sql = "SELECT
+        hit.id,
+               hit.venta_id,
+               
+               hit.usuario_id,
+                  CASE
+    WHEN v.folio LIKE 'VCR-%' THEN LEAST(v.total, hit.monto)
+    ELSE hit.monto
+END AS monto,
+              
+               hit.saldo_favor,
+               hit.metodo_pago,
+              
+            hit.efectivoPagado,
+               hit.referencia,
+               hit.fecha,
                    v.folio, 
                    c.nombre_comercial as cliente,
                    v.total as venta_total,

@@ -33,9 +33,9 @@ error_reporting(E_ALL);
 <body>
     <?php renderizarLayout($paginaActual); ?>
 
-    <main class="main-content">
+    <main class="main-content cot-main">
 
-        <div class="glass-card p-4 mb-4">
+        <div class="glass-card p-4 mb-4 cot-contenedor">
 
             <div class="row align-items-center ">
                 <div class="col-md-8">
@@ -55,7 +55,7 @@ error_reporting(E_ALL);
 
             <div class="glass-card p-4 mb-4">
 
-                <div class="d-flex justify-content-between align-items-center mb-4">
+                <!-- <div class="d-flex justify-content-between align-items-center mb-4">
                     <div>
                         <h5 class="fw-bold mb-1 card-title-text">
                             <i class="bi bi-funnel-fill text-primary me-2"></i>
@@ -65,109 +65,87 @@ error_reporting(E_ALL);
                             Filtra las cotizaciones por fecha, almacén, estado o cliente.
                         </small>
                     </div>
-                </div>
+                </div> -->
 
-                <div class="row g-3 align-items-end">
+                <div class="row g-3 align-items-end flex-lg-nowrap">
+                    <div class="col-lg col-md-12 min-w-0">
+                        <label class="form-label small fw-bold text-body-secondary text-uppercase">Buscar</label>
+                        <div class="input-group shadow-sm">
+                            <span class="input-group-text">
+                                <i class="bi bi-search text-secondary"></i>
+                            </span>
+                            <input type="text" id="buscadorGeneral" class="form-control" placeholder="Folio o Cliente">
+                        </div>
+                    </div>
+
 
                     <!-- Fecha Inicio -->
-                    <div class="col-lg-2 col-md-6">
-                        <label class="form-label small fw-bold text-body-secondary text-uppercase">
-                            Inicio
-                        </label>
-
-                        <input type="date" id="fechaInicio" value="<?= date('Y-m-01') ?>"
-                            class="form-control   shadow-sm" style="border-radius:12px;">
+                    <div class="col-lg col-md-6 min-w-0">
+                        <label class="form-label small fw-bold text-body-secondary text-uppercase">Inicio</label>
+                        <input type="date" id="fechaInicio" value="<?= date('Y-m-01') ?>" class="form-control shadow-sm"
+                            style="border-radius:12px;">
                     </div>
 
                     <!-- Fecha Fin -->
-                    <div class="col-lg-2 col-md-6">
-                        <label class="form-label small fw-bold text-body-secondary text-uppercase">
-                            Fin
-                        </label>
-
-                        <input type="date" id="fechaFin" value="<?= date('Y-m-d') ?>" class="form-control   shadow-sm"
+                    <div class="col-lg col-md-6 min-w-0">
+                        <label class="form-label small fw-bold text-body-secondary text-uppercase">Fin</label>
+                        <input type="date" id="fechaFin" value="<?= date('Y-m-d') ?>" class="form-control shadow-sm"
                             style="border-radius:12px;">
                     </div>
 
                     <!-- Almacén -->
-                    <div class="col-lg-3 col-md-6">
-                        <label class="form-label small fw-bold text-body-secondary text-uppercase">
-                            Almacén
-                        </label>
-
-                        <select id="filtroAlmacen" class="form-select   shadow-sm" style="border-radius:12px;">
-
+                    <div class="col-lg col-md-6 min-w-0">
+                        <label class="form-label small fw-bold text-body-secondary text-uppercase">Almacén</label>
+                        <select id="filtroAlmacen" class="form-select shadow-sm" style="border-radius:12px;">
                             <?php if (isset($es_admin) && $es_admin): ?>
-
                                 <option value="">Todos los almacenes</option>
                             <?php endif; ?>
                             <?php foreach ($almacenes as $alm): ?>
-
                                 <option value="<?= htmlspecialchars($alm['id']) ?>">
                                     <?= htmlspecialchars($alm['nombre']) ?>
                                 </option>
-
                             <?php endforeach; ?>
-
                         </select>
                     </div>
 
                     <!-- Estado -->
-                    <div class="col-lg-2 col-md-6">
-                        <label class="form-label small fw-bold text-body-secondary text-uppercase">
-                            Estado
-                        </label>
-
-                        <select id="filtroEstado" class="form-select   shadow-sm" style="border-radius:12px;">
-
+                    <div class="col-lg col-md-6 min-w-0">
+                        <label class="form-label small fw-bold text-body-secondary text-uppercase">Estado</label>
+                        <select id="filtroEstado" class="form-select shadow-sm" style="border-radius:12px;">
                             <option value="">Todos</option>
                             <option value="PENDIENTE">Pendiente</option>
                             <option value="COMPLETADO">Completado</option>
                             <option value="CANCELADO">Cancelado</option>
-
                         </select>
                     </div>
+
                     <?php if ($puede == true): ?>
-                        <div class="col-md-2">
+                        <!-- Vendedor -->
+                        <div class="col-lg col-md-6 min-w-0">
                             <label for="select-usuarios"
                                 class="form-label fw-bold small text-body-secondary text-uppercase">Vendedor</label>
-                            <select class="form-select rounded-pill" id="select-usuarios" name="usuario_id"
-                                onchange="getVentas()">
-                                <option value=""> Seleccione vendedor</option>
+                            <select class="form-select shadow-sm" style="border-radius:12px;" id="select-usuarios"
+                                name="usuario_id">
+                                <option value="">Seleccione vendedor</option>
                             </select>
                         </div>
                     <?php endif; ?>
 
                     <!-- Buscador -->
-                    <div class="col-lg-3 col-md-12">
-                        <label class="form-label small fw-bold text-body-secondary text-uppercase">
-                            Buscar
-                        </label>
 
-                        <div class="input-group shadow-sm">
-
-                            <span class="input-group-text  ">
-                                <i class="bi bi-search text-secondary"></i>
-                            </span>
-
-                            <input type="text" id="buscadorGeneral" class="form-control  "
-                                placeholder="Folio o Cliente">
-
-                        </div>
-                    </div>
 
                 </div>
 
             </div>
 
-            <div class="glass-card p-4">
-                <div class="table-responsive">
-                    <table id="tablaSolicitudes" class="table align-middle w-100">
+            <div class="glass-card p-4 cot-tabla-card">
+                <div class="cot-tabla-scroll">
+                    <table id="tablaSolicitudes" class="table align-middle w-100 mb-0">
                         <thead>
                             <tr>
                                 <th>Folio</th>
                                 <th>Fecha</th>
-                                <th>Proveedor</th>
+                                <th>Cliente</th>
                                 <th>Almacén</th>
                                 <th>Vendedor</th>
                                 <th>Estado</th>
@@ -175,11 +153,11 @@ error_reporting(E_ALL);
                             </tr>
                         </thead>
                         <tbody id="tablaCotizacionesListar">
-
                         </tbody>
                     </table>
                 </div>
             </div>
+        </div>
     </main>
 
 
@@ -250,9 +228,95 @@ error_reporting(E_ALL);
         </div>
     </div>
     <style>
+        /* ============================================================
+       PÁGINA: columna con la altura de la pantalla
+       ============================================================ */
+        .cot-main {
+            display: flex !important;
+            flex-direction: column;
+            height: 100vh;
+            /* fallback navegadores viejos */
+            height: 100dvh;
+            /* altura dinámica (móvil) */
+            max-height: 100dvh;
+            overflow: hidden;
+            padding-bottom: 0 !important;
+            margin-bottom: 0 !important;
+        }
+
+        /* Tarjeta grande: ocupa el espacio del main */
+        .cot-contenedor {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-height: 0;
+            margin-bottom: 0 !important;
+        }
+
+        /* Encabezado y filtros: tamaño natural */
+        .cot-contenedor>.row,
+        .cot-contenedor>.glass-card:not(.cot-tabla-card) {
+            flex: 0 0 auto;
+        }
+
+        /* ============================================================
+       TARJETA DE LA TABLA: toma TODO el espacio restante
+       ============================================================ */
+        .cot-tabla-card {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-height: 0;
+            margin-bottom: 0 !important;
+            overflow: hidden;
+            /* contiene al hijo scrollable */
+        }
+
+        /* ============================================================
+       SCROLL PROPIO DE LA TABLA
+       ============================================================ */
+        .cot-tabla-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: auto;
+
+            /* Scrollbar visible y delgada (Firefox y Chrome/Edge modernos) */
+            scrollbar-width: thin;
+            scrollbar-color: #94a3b8 transparent;
+        }
+
+        /* Encabezado fijo mientras se hace scroll */
+        .cot-tabla-scroll thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: var(--bs-body-bg);
+            box-shadow: inset 0 -1px 0 var(--bs-border-color);
+            white-space: nowrap;
+        }
+
+        /* ============================================================
+       PANTALLAS PEQUEÑAS: la página hace scroll normal
+       ============================================================ */
+        @media (max-width: 991.98px) {
+            .cot-main {
+                height: auto;
+                max-height: none;
+                overflow: visible;
+            }
+
+            .cot-tabla-card {
+                min-height: 400px;
+            }
+
+            .cot-tabla-scroll {
+                max-height: 60vh;
+            }
+        }
+
         /* =========================
-   MODAL BASE
-========================= */
+       MODAL BASE (IMPRIMIR)
+    ========================= */
         #modalImprimirSolicitud .modal-content {
             border-radius: 10px;
             border: none;
@@ -275,8 +339,8 @@ error_reporting(E_ALL);
         }
 
         /* =========================
-   ÁREA DE IMPRESIÓN
-========================= */
+       ÁREA DE IMPRESIÓN
+    ========================= */
         #areaImpresion {
             background: #ffffff02;
             padding: 2rem;
@@ -286,8 +350,8 @@ error_reporting(E_ALL);
         }
 
         /* =========================
-   ENCABEZADOS
-========================= */
+       ENCABEZADOS
+    ========================= */
         #areaImpresion h2 {
             font-weight: 700;
             font-size: 1.6rem;
@@ -301,8 +365,8 @@ error_reporting(E_ALL);
         }
 
         /* =========================
-   BLOQUES INFO
-========================= */
+       BLOQUES INFO
+    ========================= */
         .card {
             border: 1px solid #e5e7eb;
             border-radius: 8px;
@@ -316,8 +380,8 @@ error_reporting(E_ALL);
         }
 
         /* =========================
-   TABLA ESTILO DOCUMENTO
-========================= */
+       TABLA ESTILO DOCUMENTO
+    ========================= */
         .table {
             border: 1px solid #e5e7eb;
             border-radius: 8px;
@@ -345,8 +409,8 @@ error_reporting(E_ALL);
         }
 
         /* =========================
-   DIVISOR LIMPIO
-========================= */
+       DIVISOR LIMPIO
+    ========================= */
         .divider {
             height: 1px;
             background: #e5e7eb;
@@ -354,8 +418,8 @@ error_reporting(E_ALL);
         }
 
         /* =========================
-   FIRMAS
-========================= */
+       FIRMAS
+    ========================= */
         .signature-line {
             width: 180px;
             height: 1px;
@@ -370,8 +434,8 @@ error_reporting(E_ALL);
         }
 
         /* =========================
-   BOTONES / ACCIONES
-========================= */
+       BOTONES / ACCIONES
+    ========================= */
         .btn-primary {
             background: #2563eb;
             border: none;
@@ -382,8 +446,8 @@ error_reporting(E_ALL);
         }
 
         /* =========================
-   PRINT MODE
-========================= */
+       PRINT MODE
+    ========================= */
         @media print {
 
             body * {

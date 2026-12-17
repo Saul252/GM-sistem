@@ -264,9 +264,40 @@
                                 $folioAFavorIndividual = $saldoFolio < -0.01;
                                 ?>
                                 <tr>
+                                    <?php
+                                    $fechaRaw = $v['fecha'] ?? null;
+                                    $fechaTexto = '';
+                                    $haceTexto = '';
+
+                                    if (!empty($fechaRaw)) {
+                                        $tz = new DateTimeZone(date_default_timezone_get());
+                                        $fechaObj = new DateTime($fechaRaw, $tz);
+                                        $hoyObj = new DateTime('today', $tz);
+                                        $fechaSoloDia = (clone $fechaObj)->setTime(0, 0, 0);
+
+                                        $fechaTexto = $fechaObj->format('d/m/Y');
+                                        $diff = $fechaSoloDia->diff($hoyObj);
+                                        $dias = (int) $diff->days;
+
+                                        if ($fechaSoloDia < $hoyObj) {
+                                            $haceTexto = $dias === 1 ? 'Hace 1 día' : "Hace {$dias} días";
+                                        } elseif ($fechaSoloDia > $hoyObj) {
+                                            $haceTexto = $dias === 1 ? 'En 1 día' : "En {$dias} días";
+                                        } else {
+                                            $haceTexto = 'Hoy';
+                                        }
+                                    }
+                                    ?>
                                     <td class="ps-3">
-                                        <small
-                                            class="text-body-secondary"><?= date('d/m/Y', strtotime($v['fecha'])) ?></small>
+                                        <div class="d-flex flex-column">
+                                            <small class="text-body-secondary"><?= htmlspecialchars($fechaTexto) ?></small>
+                                            <?php if ($haceTexto !== ''): ?>
+                                                <small
+                                                    class="fw-semibold <?= ($fechaSoloDia ?? null) < ($hoyObj ?? null) && $dias > 0 ? 'text-danger' : 'text-body-secondary' ?>">
+                                                    <?= htmlspecialchars($haceTexto) ?>
+                                                </small>
+                                            <?php endif; ?>
+                                        </div>
                                     </td>
 
                                     <td>

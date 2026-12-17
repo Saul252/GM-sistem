@@ -101,17 +101,19 @@
 
                     </div>
 
-                    <div class="table-responsive border rounded-4 ">
+                    <div class="table-responsive border rounded-4"
+                        style="max-height: 300px; overflow: auto; position: relative;">
                         <table class="table align-middle mb-0" id="tablaDetalleEditar">
-                            <thead class="">
-                                <tr class="text-body-secondary small uppercase">
-                                    <th class="ps-4" style="width: 45%;">Producto</th>
-                                    <th style="width: 20%;">Cantidad</th>
-                                    <th style="width: 25%;">Presentación / Unidad</th>
-                                    <th style="width: 25%;">Tipo de precio</th>
-                                    <th class="ps-4">Precio Unitario</th>
-                                    <th style="width: 50%;">TOTAL</th>
-                                    <th style="width: 10%;" class="text-end pe-4">Acción</th>
+                            <thead>
+                                <tr class="text-body-secondary small text-uppercase">
+                                    <th class="ps-4" style="width: 5%;">#</th>
+                                    <th class="ps-4" style="width: 30%;">Producto</th>
+                                    <th style="width: 12%;">Cantidad</th>
+                                    <th style="width: 16%;">Presentación / Unidad</th>
+                                    <th style="width: 15%;">Tipo de precio</th>
+                                    <th class="ps-4" style="width: 11%;">Precio Unitario</th>
+                                    <th style="width: 11%;">TOTAL</th>
+                                    <th style="width: 8%;" class="text-end pe-4">Acción</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -126,7 +128,6 @@
                             <small>Utiliza el buscador de arriba para añadir artículos</small>
                         </div>
                     </div>
-
 
                     <!-- Resumen del Total -->
                     <div class="d-flex justify-content-end align-items-center mt-4">
@@ -171,6 +172,44 @@
 </div>
 
 <style>
+    /* 1) La tabla debe usar border-collapse: separate para que sticky funcione */
+    /* 1) border-collapse: separate es OBLIGATORIO para sticky + bordes correctos */
+    #tablaDetalleEditar {
+        border-collapse: separate !important;
+        border-spacing: 0;
+    }
+
+    /* 2) Quitar sticky del thead (no sirve en Chrome/Safari) */
+
+    /* 3) Sticky sobre cada <th> — esto SÍ funciona en todos los navegadores */
+    #tablaDetalleEditar thead th {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+
+        /* Fondo opaco obligatorio: si no, el tbody se transparenta detrás */
+
+
+        /* Borde inferior simulado: border-bottom desaparece al scrollear con sticky */
+        box-shadow: inset 0 -1px 0 var(--bs-border-color);
+        border-bottom: 0;
+    }
+
+    /* 4) Contador de filas (igual que ya tenías) */
+    #tablaDetalleEditar tbody {
+        counter-reset: fila-editar-cotizacion;
+    }
+
+    #tablaDetalleEditar tbody tr {
+        counter-increment: fila-editar-cotizacion;
+    }
+
+    #tablaDetalleEditar tbody tr td.num-fila-editar::before {
+        content: counter(fila-editar-cotizacion);
+        font-weight: 600;
+        color: var(--bs-secondary-color);
+    }
+
     /* Ampliación del Modal en Pantallas Grandes */
     @media (min-width: 1200px) {
         .modal-dialog-custom {
@@ -370,6 +409,7 @@
 
             $('#tablaDetalleEditar tbody').append(`
                 <tr id="filaEditar-${id}">
+                <td class="ps-4 num-fila-editar"></td>
                     <td class="ps-4">
                         <b>${d.nombre}</b><br>
                         <small class="text-body-secondary">${d.sku}</small>
@@ -877,50 +917,50 @@
                 }).join('');
 
                 const nuevaFilaHtml = `
-                <tr id="filaEditar-${prodId}">
-                    <td class="ps-4">
-                        <b>${i.producto_nombre}</b><br>
-                        <small class="text-body-secondary">${i.sku}</small>
-                    </td>
-                    <td>
-                        <input type="number" name="itemsEditar[${prodId}][cant]" class="form-control cantidad-editar"
-                            step="0.01" value="${parseFloat(i.cantidad)}" min="0.01" required
-                            oninput="calcularTotalSolEditar(this)">
-                    </td>
-                    <td>
-                        <select name="itemsEditar[${prodId}][unidad]" class="form-select unidad-select-editar"
-                            onchange="calcularPrecioSugeridoEditar(this)">
-                            ${opcionesUnidadHtml}
-                        </select>
-                    </td>
-                    <td>
-                        <select name="itemsEditar[${prodId}][tipoPrecio]" class="form-select tipoPrecio-select-editar"
-                            id="tipoPrecio_editar_${prodId}" onchange="calcularPrecioSugeridoEditar(this)">
-                            ${opcionesPrecioHtml}
-                        </select>
-                    </td>
-                    <td>
-                        <input type="number" lang="en-US" name="itemsEditar[${prodId}][precioUnitario]"
-                            class="form-control precio-unitario-editar"
-                            step="0.01" min="0" value="${parseFloat(i.precio_unitario).toFixed(2)}" required
-                            onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductosEditar').select2('open'); }"
-                            oninput="calcularTotalSolEditar(this)">
-                    </td>
-                    <td style="min-width:160px;">
-                        <input type="number" lang="en-US" name="itemsEditar[${prodId}][precio]"
-                            class="form-control precio-total-editar fw-bold text-success"
-                            step="0.01" min="0" value="${parseFloat(i.subtotal).toFixed(2)}" readonly
-                            onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductosEditar').select2('open'); }"
-                            style="font-size:1.1rem; height:45px; min-width:140px;">
-                    </td>
-                    <td>
-                        <button type="button" class="btn btn-link text-danger" onclick="quitarFilaEditar(${prodId})">
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    </td>
-                </tr>
-            `;
-
+    <tr id="filaEditar-${prodId}">
+        <td class="ps-4 num-fila-editar"></td>
+        <td class="ps-4">
+            <b>${i.producto_nombre}</b><br>
+            <small class="text-body-secondary">${i.sku}</small>
+        </td>
+        <td>
+            <input type="number" name="itemsEditar[${prodId}][cant]" class="form-control cantidad-editar"
+                step="0.01" value="${parseFloat(i.cantidad)}" min="0.01" required
+                oninput="calcularTotalSolEditar(this)">
+        </td>
+        <td>
+            <select name="itemsEditar[${prodId}][unidad]" class="form-select unidad-select-editar"
+                onchange="calcularPrecioSugeridoEditar(this)">
+                ${opcionesUnidadHtml}
+            </select>
+        </td>
+        <td>
+            <select name="itemsEditar[${prodId}][tipoPrecio]" class="form-select tipoPrecio-select-editar"
+                id="tipoPrecio_editar_${prodId}" onchange="calcularPrecioSugeridoEditar(this)">
+                ${opcionesPrecioHtml}
+            </select>
+        </td>
+        <td>
+            <input type="number" lang="en-US" name="itemsEditar[${prodId}][precioUnitario]"
+                class="form-control precio-unitario-editar"
+                step="0.01" min="0" value="${parseFloat(i.precio_unitario).toFixed(2)}" required
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductosEditar').select2('open'); }"
+                oninput="calcularTotalSolEditar(this)">
+        </td>
+        <td style="min-width:160px;">
+            <input type="number" lang="en-US" name="itemsEditar[${prodId}][precio]"
+                class="form-control precio-total-editar fw-bold text-success"
+                step="0.01" min="0" value="${parseFloat(i.subtotal).toFixed(2)}" readonly
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); $('#buscadorProductosEditar').select2('open'); }"
+                style="font-size:1.1rem; height:45px; min-width:140px;">
+        </td>
+        <td class="text-end pe-4">
+            <button type="button" class="btn btn-link text-danger" onclick="quitarFilaEditar(${prodId})">
+                <i class="bi bi-trash"></i>
+            </button>
+        </td>
+    </tr>
+`;
                 $('#tablaDetalleEditar tbody').append(nuevaFilaHtml);
 
                 // Preseleccionar el tipo que ya trae la cotización

@@ -1,9 +1,9 @@
 <div class="modal fade" id="modalCotizacion" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-custom">
-        <div class="modal-content border-0 shadow-lg rounded-4">
+    <div class="modal-dialog modal-fullscreen">
+        <div class="modal-content border-0 rounded-0">
             <form id="formSolicitud">
                 <!-- Encabezado -->
-                <div class="modal-header  border-0 pt-4 px-4 align-items-center">
+                <div class="modal-header border-0 pt-4 px-4 align-items-center">
                     <div class="d-flex align-items-center">
                         <div class="bg-primary text-white rounded-3 p-2 me-3 shadow-sm">
                             <i class="bi bi-file-earmark-plus fs-4"></i>
@@ -19,7 +19,7 @@
 
                 <div class="modal-body px-4">
                     <!-- Fila de Controles -->
-                    <div class="row g-3 mb-4 p-4 rounded-4  shadow-sm align-items-end border">
+                    <div class="row g-3 mb-4 p-4 rounded-4 shadow-sm align-items-end border">
 
                         <!-- 1. Almacén de Cargo -->
                         <div class="col-md-6 col-lg-3 min-w-0">
@@ -99,12 +99,13 @@
                     </div>
 
                     <!-- =========================================================
-                         TABLA DE DETALLE CON SCROLL (horizontal + vertical + sticky header)
+                         TABLA DE DETALLE (ocupa todo el espacio restante)
                     ========================================================= -->
                     <div class="cotizacion-tabla-scroll">
                         <table class="table align-middle mb-0" id="tablaDetalle">
                             <thead>
                                 <tr class="text-body-secondary small uppercase">
+                                    <th class="ps-4" style="width: 5%;">#</th>
                                     <th class="ps-4" style="width: 30%;">Producto</th>
                                     <th style="width: 12%;">Cantidad</th>
                                     <th style="width: 18%;">Presentación / Unidad</th>
@@ -144,7 +145,7 @@
                 </div>
 
                 <!-- Footer -->
-                <div class="modal-footer border-0 p-4  d-flex justify-content-between align-items-center">
+                <div class="modal-footer border-0 p-4 d-flex justify-content-between align-items-center">
                     <button type="button" class="btn btn-outline-secondary rounded-pill px-4 fw-semibold"
                         data-bs-dismiss="modal">
                         Cancelar
@@ -161,14 +162,117 @@
 
 <style>
     /* ============================================================
-       BASE Y LAYOUT
+       MODAL A PANTALLA COMPLETA
        ============================================================ */
-    @media (min-width: 1200px) {
-        .modal-dialog-custom {
-            max-width: 92% !important;
-        }
+    #modalCotizacion .modal-content {
+        height: 100%;
+        border-radius: 0 !important;
+        overflow: hidden;
     }
 
+    /* El <form> está entre .modal-content y las secciones: debe ser flex */
+    #modalCotizacion form#formSolicitud {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
+    }
+
+    #modalCotizacion .modal-header,
+    #modalCotizacion .modal-footer {
+        flex: 0 0 auto;
+    }
+
+    /* El body ocupa el espacio restante y reparte su contenido en columna */
+    #modalCotizacion .modal-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    /* Filtros y total: tamaño natural */
+    #modalCotizacion .modal-body>.row,
+    #modalCotizacion .modal-body>.d-flex {
+        flex: 0 0 auto;
+    }
+
+    /* ============================================================
+       TABLA DE COTIZACIÓN: toma todo el espacio sobrante
+       ============================================================ */
+    .cotizacion-tabla-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none;
+        overflow: auto;
+        border: 1px solid var(--bs-border-color, #dee2e6);
+        border-radius: 1rem;
+    }
+
+    .cotizacion-tabla-scroll #tablaDetalle {
+        min-width: 900px;
+    }
+
+    .cotizacion-tabla-scroll #tablaDetalle thead th {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        white-space: nowrap;
+        text-transform: uppercase;
+        box-shadow: inset 0 -2px 0 var(--bs-border-color, #dee2e6);
+    }
+
+    .cotizacion-tabla-scroll #tablaDetalle td,
+    .cotizacion-tabla-scroll #tablaDetalle th {
+        vertical-align: middle;
+    }
+
+    /* Numeración de filas con # */
+    .cotizacion-tabla-scroll tbody {
+        counter-reset: fila-cotizacion;
+    }
+
+    .cotizacion-tabla-scroll tbody tr {
+        counter-increment: fila-cotizacion;
+    }
+
+    .cotizacion-tabla-scroll tbody tr td:first-child::before {
+        content: "#" counter(fila-cotizacion);
+        font-weight: 600;
+    }
+
+    /* Scrollbar visible y delgada */
+    .cotizacion-tabla-scroll {
+        scrollbar-width: thin;
+        /* Firefox */
+        scrollbar-color: #94a3b8 transparent;
+        /* Firefox: thumb / track */
+    }
+
+    .cotizacion-tabla-scroll::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+
+    .cotizacion-tabla-scroll::-webkit-scrollbar-track {
+        background: var(--bs-tertiary-bg, #f1f5f9);
+        border-radius: 4px;
+    }
+
+    .cotizacion-tabla-scroll::-webkit-scrollbar-thumb {
+        background: #94a3b8;
+        border-radius: 4px;
+    }
+
+    .cotizacion-tabla-scroll::-webkit-scrollbar-thumb:hover {
+        background: #64748b;
+    }
+
+    /* ============================================================
+       BASE Y LAYOUT
+       ============================================================ */
     :root {
         --control-height: 42px;
         --border-color: #dee2e6;
@@ -266,89 +370,6 @@
     @media (max-width: 768px) {
         .select2-results__options {
             max-height: 200px !important;
-        }
-    }
-
-    /* ============================================================
-       ESQUINAS REDONDEADAS SIN OVERFLOW:HIDDEN
-       ============================================================ */
-    #modalCotizacion .modal-content {
-        border-radius: 1rem !important;
-    }
-
-    #modalCotizacion .modal-header {
-        border-top-left-radius: 1rem !important;
-        border-top-right-radius: 1rem !important;
-    }
-
-    #modalCotizacion .modal-footer {
-        border-bottom-left-radius: 1rem !important;
-        border-bottom-right-radius: 1rem !important;
-    }
-
-    /* ============================================================
-       TABLA DE COTIZACIÓN CON SCROLL
-       (horizontal + vertical + header sticky)
-       Altura mínima 200px, altura máxima 300px.
-       A partir de 300px aparece el scroll vertical.
-       ============================================================ */
-    .cotizacion-tabla-scroll {
-        min-height: 200px;
-        /* ✅ altura mínima */
-        max-height: 300px;
-        /* ✅ altura máxima (aquí empieza el scroll) */
-        overflow-y: auto;
-        /* scroll vertical */
-        overflow-x: auto;
-        /* scroll horizontal */
-        border: 1px solid var(--bs-border-color, #dee2e6);
-        border-radius: 1rem;
-        background: #fff;
-    }
-
-    .cotizacion-tabla-scroll #tablaDetalle {
-        min-width: 900px;
-        /* fuerza scroll horizontal en pantallas pequeñas */
-    }
-
-    .cotizacion-tabla-scroll #tablaDetalle thead th {
-        position: sticky;
-        top: 0;
-        z-index: 5;
-        background-color: #f8f9fa;
-        box-shadow: inset 0 -2px 0 var(--bs-border-color, #dee2e6);
-        white-space: nowrap;
-    }
-
-    .cotizacion-tabla-scroll #tablaDetalle td,
-    .cotizacion-tabla-scroll #tablaDetalle th {
-        vertical-align: middle;
-    }
-
-    /* Scrollbar delgada */
-    .cotizacion-tabla-scroll::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-    }
-
-    .cotizacion-tabla-scroll::-webkit-scrollbar-thumb {
-        background: #cbd5e1;
-        border-radius: 4px;
-    }
-
-    .cotizacion-tabla-scroll::-webkit-scrollbar-thumb:hover {
-        background: #94a3b8;
-    }
-
-    .cotizacion-tabla-scroll::-webkit-scrollbar-track {
-        background: #f1f5f9;
-        border-radius: 4px;
-    }
-
-    @media (max-width: 768px) {
-        .cotizacion-tabla-scroll {
-            min-height: 160px;
-            max-height: 250px;
         }
     }
 </style>
@@ -657,6 +678,7 @@
             seAgregoFila = true;   // ✅ marca que SÍ se seleccionó un producto
 
             const $select = $(this);
+            let filaNuevaId = null;   // 👈 NUEVO: para enfocar después del finally
 
             try {
                 const d = e.params.data.element.dataset;
@@ -681,22 +703,27 @@
 
                 $('#tablaDetalle tbody').append(`
             <tr id="fila-${id}">
+            <td class="ps-4"></td>
                 <td class="ps-4">
-                    <b>${d.nombre}</b><br>
-                    <small class="text-body-secondary">${d.sku}</small>
+                    ${d.nombre} [
+                    <small class="text-body-secondary">${d.sku}</small>]
                 </td>
-                <td>
+                 <td>
                     <input type="number" name="items[${id}][cant]" class="form-control cantidad"
-                        step="0.01" value="1" min="0.01" required oninput="calcularTotalSol(this)">
+                        step="0.01" value="1" min="0.01" required
+                        onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.closest('tr').querySelector('.unidad-select').focus(); }"
+                        oninput="calcularTotalSol(this)">
                 </td>
                 <td>
                     <select name="items[${id}][unidad]" class="form-select unidad-select"
+                        onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.closest('tr').querySelector('.tipoPrecio-select').focus(); }"
                         onchange="calcularPreciosugerido(this)">
                         ${opcionesUnidad}
                     </select>
                 </td>
                 <td>
                     <select name="items[${id}][tipoPrecio]" class="form-select tipoPrecio-select"
+                        onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.closest('tr').querySelector('.precio-unitario').focus(); }"
                         onchange="calcularPreciosugerido(this)">
                         <option value="seleccionar" data-precio="0">Seleccione</option>
                         <option value="minorista" data-precio="${preMin}">Min $${(preMin * factor).toFixed(2)} x ${d.ur}</option>
@@ -727,6 +754,8 @@
             </tr>
         `);
 
+                filaNuevaId = id;   // 👈 NUEVO: guardamos el id de la fila recién creada
+
                 // ✅ Scroll automático al final del contenedor para que la nueva fila sea visible
                 const contenedorScroll = document.querySelector('.cotizacion-tabla-scroll');
                 if (contenedorScroll) {
@@ -744,9 +773,19 @@
 
                 clearTimeout(timeoutBloqueo);
                 setTimeout(() => { procesandoSeleccionProducto = false; }, 250);
+
+                // 👈 NUEVO: focus en la cantidad DESPUÉS de que Select2 cerró y recuperó el foco
+                if (filaNuevaId !== null) {
+                    setTimeout(() => {
+                        const inputCant = document.querySelector(`#fila-${filaNuevaId} .cantidad`);
+                        if (inputCant) {
+                            inputCant.focus({ preventScroll: true }); // no corta el scroll suave
+                            inputCant.select();                       // selecciona el "1" para sobrescribirlo
+                        }
+                    }, 300);
+                }
             }
         });
-
         // Foco en la última fila cuando Select2 cierra (SOLO si se agregó fila)
         $('#buscadorProductos').on('select2:close', function () {
             if (!seAgregoFila) return;   // ✅ solo si agregaste producto
@@ -904,6 +943,8 @@
             style: 'currency', currency: 'MXN'
         });
         document.getElementById('totalCotizacion').value = totaLCompra;
+        cotCalcularTotal(inputPrecio);
+
     }
 
     /* =========================================================
