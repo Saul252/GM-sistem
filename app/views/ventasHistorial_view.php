@@ -293,67 +293,67 @@
                     <!-- Filtros optimizados -->
                     <div class="row g-2 align-items-end">
 
-                        <!-- Buscador súper compacto (aprox. 1/4 o menos de ancho en pantallas grandes) -->
+                        <!-- BUSCADOR SÚPER COMPACTO (APROX. 1/4 O MENOS DE ANCHO EN PANTALLAS GRANDES) -->
                       <div class="col-xxl-2 col-xl-2 col-lg-3 col-md-4 col-sm-6" style="min-width: 150px;">
     <label class="form-label small fw-semibold text-body-secondary text-uppercase mb-1"
-        style="font-size: 0.7rem;">Buscador</label>
+        style="font-size: 0.7rem;">BUSCADOR</label>
     <div class="input-group input-group-sm">
         <span class="input-group-text bg-body-tertiary border-end-0 rounded-start-3 px-2">
             <i class="bi bi-search text-body-secondary" style="font-size: 0.75rem;"></i>
         </span>
-        <!-- Cambiamos onkeyup por oninput y apuntamos a la función con delay -->
+        <!-- CAMBIAMOS ONKEYUP POR ONINPUT Y APUNTAMOS A LA FUNCIÓN CON DELAY -->
         <input type="text" id="f_search" class="form-control border-start-0 rounded-end-3"
-            placeholder="Folio..." oninput="filtrarConDebounce()">
+            placeholder="FOLIO..." oninput="filtrarConDebounce()">
     </div>
 </div>
 
-                        <!-- Selectores compactos distribuidos equitativamente -->
+                        <!-- SELECTORES COMPACTOS DISTRIBUIDOS EQUITATIVAMENTE -->
                         <div class="col-xxl col-xl col-lg col-md-3 col-sm-6" style="min-width: 120px;">
                             <label class="form-label small fw-semibold text-body-secondary text-uppercase mb-1"
-                                style="font-size: 0.7rem;">Entrega</label>
+                                style="font-size: 0.7rem;">ENTREGA</label>
                             <select id="f_status" class="form-select form-select-sm rounded-3" onchange="getVentas()">
-                                <option value="">Todos</option>
-                                <option value="pendiente">Pendiente</option>
-                                <option value="parcial">Parcial</option>
-                                <option value="entregado">Entregado</option>
+                                <option value="">TODOS</option>
+                                <option value="pendiente">PENDIENTE</option>
+                                <option value="parcial">PARCIAL</option>
+                                <option value="entregado">ENTREGADO</option>
                             </select>
                         </div>
 
                         <div class="col-xxl col-xl col-lg col-md-3 col-sm-6" style="min-width: 130px;">
                             <label for="select-usuarios"
                                 class="form-label small fw-semibold text-body-secondary text-uppercase mb-1"
-                                style="font-size: 0.7rem;">Vendedor</label>
+                                style="font-size: 0.7rem;">VENDEDOR</label>
                             <select class="form-select form-select-sm rounded-3" id="select-usuarios" name="usuario_id"
                                 onchange="getVentas()">
-                                <option value="">Todos...</option>
+                                <option value="">TODOS...</option>
                             </select>
                         </div>
 
                         <div class="col-xxl col-xl col-lg col-md-3 col-sm-6" style="min-width: 120px;">
                             <label class="form-label small fw-semibold text-body-secondary text-uppercase mb-1"
-                                style="font-size: 0.7rem;">Pago</label>
+                                style="font-size: 0.7rem;">PAGO</label>
                             <select id="f_pago" class="form-select form-select-sm rounded-3" onchange="getVentas()">
-                                <option value="">Todos</option>
-                                <option value="deuda">Con Deuda</option>
-                                <option value="pagado">Pagados</option>
+                                <option value="">TODOS</option>
+                                <option value="deuda">CON DEUDA</option>
+                                <option value="pagado">PAGADOS</option>
                             </select>
                         </div>
 
                         <div class="col-xxl col-xl col-lg col-md-3 col-sm-6" style="min-width: 120px;">
                             <label class="form-label small fw-semibold text-body-secondary text-uppercase mb-1"
-                                style="font-size: 0.7rem;">Periodo</label>
+                                style="font-size: 0.7rem;">PERIODO</label>
                             <select id="f_rango" class="form-select form-select-sm rounded-3" onchange="togglePerso()">
-                                <option value="hoy">Hoy</option>
-                                <option value="ayer">Ayer</option>
-                                <option value="semana" selected>Semana</option>
-                                <option value="mes">Mes</option>
-                                <option value="todos">Historial</option>
-                                <option value="personalizado">Rango...</option>
+                                <option value="hoy">HOY</option>
+                                <option value="ayer">AYER</option>
+                                <option value="semana" selected>SEMANA</option>
+                                <option value="mes">MES</option>
+                                <option value="todos">HISTORIAL</option>
+                                <option value="personalizado">RANGO...</option>
                             </select>
                         </div>
                         <div class="col-xxl-3 col-xl-4 col-lg-5 col-md-6 col-sm-12 d-none" id="div_p">
                             <label class="form-label small fw-semibold text-body-secondary text-uppercase mb-1"
-                                style="font-size: 0.7rem;">Rango de Fechas</label>
+                                style="font-size: 0.7rem;">RANGO DE FECHAS</label>
                             <div class="input-group input-group-sm">
                                 <input type="date" id="f_ini" class="form-control rounded-start-3"
                                     value="<?= date('Y-m-d') ?>" onchange="getVentas()">
@@ -366,14 +366,14 @@
                         </div>
                         <div class="col-xxl col-xl col-lg col-md-3 col-sm-6" style="min-width: 120px;">
                             <label class="form-label small fw-semibold text-body-secondary text-uppercase mb-1"
-                                style="font-size: 0.7rem;">Ubicación</label>
+                                style="font-size: 0.7rem;">UBICACIÓN</label>
                             <select id="f_almacen" class="form-select form-select-sm rounded-3" onchange="getVentas()">
                                 <?php if ($esadmin): ?>
-                                    <option value="0">Todos</option>
+                                    <option value="0">TODOS</option>
                                 <?php endif; ?>
                                 <?php foreach ($almacenes as $a): ?>
                                     <option value="<?= $a['id'] ?>" <?= ($a['id'] == $_SESSION['almacen_id']) ? 'selected' : '' ?>>
-                                        <?= $a['nombre'] ?>
+                                        <?= strtoupper($a['nombre']) ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
@@ -381,16 +381,16 @@
 
                         <div class="col-xxl col-xl col-lg col-md-3 col-sm-6" style="min-width: 120px;">
                             <label class="form-label small fw-semibold text-body-secondary text-uppercase mb-1"
-                                style="font-size: 0.7rem;">Factura</label>
+                                style="font-size: 0.7rem;">FACTURA</label>
                             <select id="estado_factura" class="form-select form-select-sm rounded-3"
                                 onchange="getVentas()">
-                                <option value="">Todos</option>
-                                <option value="1">Facturada</option>
-                                <option value="0">No facturada</option>
+                                <option value="">TODOS</option>
+                                <option value="1">FACTURADA</option>
+                                <option value="0">NO FACTURADA</option>
                             </select>
                         </div>
 
-                        <!-- Fechas Personalizadas -->
+                        <!-- FECHAS PERSONALIZADAS -->
 
 
                     </div>
@@ -609,7 +609,7 @@ function filtrarConDebounce() {
 
                             // Formateamos el texto: "Nombre (Almacén - Rol)" para que sea súper descriptivo
                             const almacen = usuario.almacen_nombre || 'Sin Almacén';
-                            opcion.textContent = `${usuario.nombre}`;
+                            opcion.textContent = (usuario.nombre || '').toUpperCase();
 
                             // Agregamos la opción al select
                             select.appendChild(opcion);
@@ -802,7 +802,7 @@ if (v.fecha) {
         <td class="ps-3 small">${fechaFormateada}</td>
         <td class="fw-bold">${v.folio}</td>
         <td><div class="small fw-bold">${v.cliente}</div></td>       
-        <td><span class="badge bg-light text-dark border fw-normal">${v.almacen_nombre}</span></td>
+        <td><span class="badge bg-light text-dark border fw-normal text-uppercase">${v.almacen_nombre}</span></td>
          <td><div class="small fw-bold">${v.vendedor}</div></td>        
         <td class="fw-bold card-title-text">$${total.toFixed(2)}</td>
         <td>${v.estado_general == 'activa' ? badgeCobro : '<span class="text-danger small fw-bold"><i class="bi bi-check-circle"></i> Cancelado</span>'}</td>
