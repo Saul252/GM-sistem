@@ -31,7 +31,7 @@
         /* --- ESTRUCTURA BASE --- */
         .main-content {
             margin-left: var(--sidebar-width);
-            margin-top: var(--nav-height);
+            margin-top: 65px;
             padding: 1.5rem;
             min-height: calc(100vh - var(--nav-height));
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -399,6 +399,7 @@
                     <h2 class="fw-bold card-title-text mb-1" style="letter-spacing: -0.5px;">Compras y Gastos</h2>
                     <p class="text-body-secondary mb-0 small text-uppercase fw-semibold" style="letter-spacing: 0.5px;">
                         <i class="bi bi-layers-half"></i> Gestión de flujo de caja e inventario
+
                     </p>
                 </div>
                 <div class="col-12 col-lg-5">
@@ -429,8 +430,13 @@
                             <div class="d-flex align-items-center gap-2">
                                 <button type="button"
                                     class="btn btn-sm btn-action-slate px-3 py-2 d-inline-flex align-items-center gap-2"
+                                    onclick="generarExcelGastos()">
+                                    <i class="bi bi-cash-stack text-danger fs-6"></i>
+                                    <span>Exportar Gastos</span></button>
+                                <button type="button"
+                                    class="btn btn-sm btn-action-slate px-3 py-2 d-inline-flex align-items-center gap-2"
                                     onclick="imprimirTablaPDF('egresosTabla')">
-                                    <i class="bi bi-printer-fill text-danger fs-6"></i>
+                                    <i class="bi bi-printer-fill text-primary fs-6"></i>
                                     <span>PDF</span>
                                 </button>
                                 <button type="button"
@@ -976,6 +982,7 @@
     <script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
     <?php require_once __DIR__ . '/solicitudesCompra/ModalSolicitud.php'; ?>
 
     <script>
@@ -1526,6 +1533,171 @@
                     cargarCompras();
                 }
             });
+        }
+        // Requiere antes:
+
+
+
+        const URL_GASTOS = '/cfsistem/app/controllers/egresosController.php?action=obtenerGastos';
+
+        // Lee los filtros de la pantalla y pide los gastos al controlador
+        async function obtenerGastos() {
+            const valor = (id, defecto = '') => document.getElementById(id)?.value || defecto;
+
+            // Gastos no aplica si se pide otro tipo o se filtra por deuda
+            if (!['todos', 'gasto'].includes(valor('tipo_filtro', 'todos')) || valor('deuda_filtro', 'todos') !== 'todos') {
+                return [];
+            }
+
+            const params = new URLSearchParams({
+                almacen_id: valor('almacen_filtro', 0),
+                categoria_gasto_id: valor('categoria_gasto_filtro', 0),
+                metodo_filtro: valor('metodo_filtro', 'todos')
+            });
+            if (valor('fecha_desde')) params.set('desde', valor('fecha_desde'));
+            if (valor('fecha_hasta')) params.set('hasta', valor('fecha_hasta'));
+
+            // La dirección ya trae "?action=...", por eso se une con "&"
+            const resp = await fetch(`${URL_GASTOS}&${params}`);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+            const json = await resp.json();
+            if (!json.success) throw new Error(json.message);
+            return json.data;
+        }
+
+        // Función principal: consulta y descarga el Excel
+        async function generarExcelGastos() {
+            try {
+                await exportarGastosExcel(await obtenerGastos());
+            } catch (error) {
+                console.error(error);
+                alert('No se pudo generar el Excel: ' + error.message);
+            }
+        }
+
+        function crearLibroGastos(ExcelJS, gastos) {
+            const wb = new ExcelJS.Workbook();
+            const detalle = wb.addWorksheet('Detalle');
+            const resumen = wb.addWorksheet('Resumen');
+            const moneda = '"$"#,##0.00';
+
+            const encabezado = (fila) => fila.eachCell((c) => {
+                c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+                c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
+            });
+
+            const grupos = {};
+            gastos.forEach((g) => {
+                const cat = g.categoria_nombre || 'Sin categoría';
+                (grupos[cat] = grupos[cat] || []).push(g);
+            });
+            const categorias = Object.keys(grupos).sort((a, b) => a.localeCompare(b, 'es'));
+
+            // ---------- Hoja Detalle ----------
+            // 8 columnas: Folio, Fecha, Beneficiario, Descripcion, Almacén, Método, Estado, Total
+            detalle.columns = [14, 18, 42, 40, 16, 14, 16, 16].map((width) => ({ width }));
+            const subtotales = [];
+
+            const filtro = (id) => typeof document !== 'undefined' ? document.getElementById(id)?.value : '';
+            const dmy = (f) => f ? f.split('-').reverse().join('/') : '';
+            const fechas = gastos.map((g) => g.fecha.slice(0, 10)).sort();
+            detalle.addRow(['REPORTE DE GASTOS']).font = { bold: true, size: 16 };
+            detalle.addRow([`Periodo: ${dmy(filtro('fecha_desde') || fechas[0])} al ${dmy(filtro('fecha_hasta') || fechas[fechas.length - 1])}`]);
+            detalle.addRow([`Generado: ${new Date().toLocaleDateString('es-MX')}`]);
+            detalle.addRow([]);
+
+            categorias.forEach((cat) => {
+                const titulo = detalle.addRow([cat]);
+                titulo.font = { bold: true, size: 13 };
+                encabezado(detalle.addRow(['Folio', 'Fecha', 'Beneficiario', 'Descripcion', 'Almacén', 'Método', 'Estado', 'Total']));
+
+                const inicio = detalle.rowCount + 1;
+                let suma = 0;
+
+                grupos[cat]
+                    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+                    .forEach((g) => {
+                        const monto = Number(g.total) || 0;
+                        suma += monto;
+                        const fila = detalle.addRow([
+                            g.folio,
+                            new Date(g.fecha.replace(' ', 'T') + 'Z'),
+                            g.entidad,
+                            g.detalle_descripciones,
+                            g.almacen_nombre,
+                            g.metodo_pago,
+                            g.estado,
+                            monto
+                        ]);
+                        fila.getCell(2).numFmt = 'dd/mm/yyyy hh:mm';
+                        fila.getCell(8).numFmt = moneda;
+                    });
+
+                const sub = detalle.addRow([]);
+                sub.getCell(6).value = 'Subtotal';
+                sub.getCell(8).value = { formula: `SUM(H${inicio}:H${sub.number - 1})`, result: suma };
+                sub.getCell(8).numFmt = moneda;
+                sub.font = { bold: true };
+                subtotales.push({ cat, cantidad: grupos[cat].length, suma, celda: `H${sub.number}` });
+                detalle.addRow([]);
+                detalle.addRow([]);
+            });
+
+            const totalGeneral = subtotales.reduce((t, s) => t + s.suma, 0);
+
+            const fin = detalle.addRow([]);
+            fin.getCell(6).value = 'TOTAL GENERAL';
+            fin.getCell(8).value = { formula: subtotales.map((s) => s.celda).join('+'), result: totalGeneral };
+            fin.getCell(8).numFmt = moneda;
+            fin.font = { bold: true, size: 13 };
+
+            // ---------- Hoja Resumen ----------
+            resumen.columns = [36, 14, 18, 14].map((width) => ({ width }));
+            encabezado(resumen.addRow(['Categoría', 'No. gastos', 'Total', '% del total']));
+            const filaTotal = subtotales.length + 2;
+
+            subtotales.forEach((s) => {
+                const n = resumen.rowCount + 1;
+                const fila = resumen.addRow([
+                    s.cat,
+                    s.cantidad,
+                    { formula: `Detalle!${s.celda}`, result: s.suma },
+                    { formula: `IF($C$${filaTotal}=0,0,C${n}/$C$${filaTotal})`, result: totalGeneral ? s.suma / totalGeneral : 0 }
+                ]);
+                fila.getCell(3).numFmt = moneda;
+                fila.getCell(4).numFmt = '0.0%';
+            });
+
+            const total = resumen.addRow([
+                'TOTAL GENERAL',
+                { formula: `SUM(B2:B${filaTotal - 1})`, result: gastos.length },
+                { formula: `SUM(C2:C${filaTotal - 1})`, result: totalGeneral },
+                { formula: `SUM(D2:D${filaTotal - 1})`, result: totalGeneral ? 1 : 0 }
+            ]);
+            total.font = { bold: true };
+            total.getCell(3).numFmt = moneda;
+            total.getCell(4).numFmt = '0.0%';
+
+            return wb;
+        }
+        async function exportarGastosExcel(gastos) {
+            if (!gastos || gastos.length === 0) {
+                alert('No hay gastos para exportar con esos filtros.');
+                return;
+            }
+
+            const wb = crearLibroGastos(ExcelJS, gastos);
+            const buffer = await wb.xlsx.writeBuffer();
+            const url = URL.createObjectURL(new Blob([buffer], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            }));
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `gastos_${new Date().toISOString().slice(0, 10)}.xlsx`;
+            a.click();
+            URL.revokeObjectURL(url);
         }
     </script>
 

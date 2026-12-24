@@ -2,8 +2,8 @@
      MODAL EDITAR SOLICITUD  (prefijo único: edS_)
 ════════════════════════════════════════════════════════════ -->
 <div class="modal fade" id="modalEditarSolicitud" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-fullscreen modal-dialog-custom">
-        <div class="modal-content border-0 shadow-lg rounded-0 overflow-hidden">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-custom">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
             <form id="edS_form" class="d-flex flex-column h-100">
                 <input type="hidden" name="edS_solicitud_id" id="edS_solicitud_id">
 
@@ -40,7 +40,9 @@
                                 class="form-select border-slate-200 control-fixed-height" required>
                                 <option value="">Seleccionar ubicación...</option>
                                 <?php foreach ($almacenes as $a): ?>
-                                    <option value="<?= $a['id'] ?>"><?= htmlspecialchars($a['nombre']) ?></option>
+                                    <option value="<?= $a['id'] ?>">
+                                        <?= htmlspecialchars($a['nombre']) ?>
+                                    </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -91,7 +93,9 @@
                                             data-um="<?= htmlspecialchars($pr['unidad_medida']) ?>"
                                             data-ur="<?= htmlspecialchars($pr['unidad_reporte']) ?>"
                                             data-factor="<?= $pr['factor_conversion'] ?? 1 ?>">
-                                            [<?= htmlspecialchars($pr['sku']) ?>] <?= htmlspecialchars($pr['nombre']) ?>
+                                            [
+                                            <?= htmlspecialchars($pr['sku']) ?>]
+                                            <?= htmlspecialchars($pr['nombre']) ?>
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
@@ -107,7 +111,7 @@
                     <!-- Contenedor de Tabla con Scroll + Fila Total Abajo -->
                     <div class="border rounded-4 flex-grow-1 d-flex flex-column overflow-hidden"
                         style="min-height: 260px;">
-                        <div class="table-responsive flex-grow-1" style="max-height: 340px; overflow-y: auto;">
+                        <div class="table-responsive flex-grow-1" style="overflow-y: auto;">
                             <table class="table align-middle mb-0" id="edS_tablaDetalle">
                                 <thead class="table-light sticky-top" style="z-index: 2;">
                                     <tr class="text-body-secondary small text-uppercase">

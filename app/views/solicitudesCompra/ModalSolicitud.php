@@ -1,6 +1,6 @@
 <div class="modal fade" id="modalSolicitud" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-fullscreen modal-dialog-custom">
-        <div class="modal-content border-0 shadow-lg rounded-0 overflow-hidden">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-custom">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
             <form id="formSolicitud" class="d-flex flex-column h-100">
                 <!-- Encabezado -->
                 <div class="modal-header border-0 pt-4 px-4 align-items-center flex-shrink-0">
@@ -124,8 +124,7 @@
                                             data-um="<?= htmlspecialchars($pr['unidad_medida']) ?>"
                                             data-ur="<?= htmlspecialchars($pr['unidad_reporte']) ?>"
                                             data-factor="<?= $pr['factor_conversion'] ?? 1 ?>">
-                                            [
-                                            <?= htmlspecialchars($pr['sku']) ?>]
+                                            [<?= htmlspecialchars($pr['sku']) ?>]
                                             <?= htmlspecialchars($pr['nombre']) ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -184,9 +183,6 @@
                             <div style="width: 10%;"></div>
                         </div>
                     </div>
-
-                    <!-- Resumen del Total -->
-
                 </div>
 
                 <!-- Footer -->
@@ -206,17 +202,24 @@
 </div>
 
 <style>
-    /* Pantalla completa real en .modal-dialog-custom */
-    .modal-dialog-custom.modal-fullscreen {
-        width: 100vw !important;
-        max-width: none !important;
-        height: 100vh !important;
-        margin: 0 !important;
+    /* 90% de ancho y 80% de alto en escritorio */
+    .modal-dialog-custom {
+        width: 96vw !important;
+        max-width: 96vw !important;
+        height: 80vh !important;
+        margin: auto !important;
     }
 
-    .modal-dialog-custom.modal-fullscreen .modal-content {
+    .modal-dialog-custom .modal-content {
         height: 100%;
-        border-radius: 0 !important;
+    }
+
+    @media (max-width: 991.98px) {
+        .modal-dialog-custom {
+            width: 96vw !important;
+            max-width: 96vw !important;
+            height: 90vh !important;
+        }
     }
 
     :root {

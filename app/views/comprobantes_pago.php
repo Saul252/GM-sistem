@@ -1132,29 +1132,134 @@ error_reporting(E_ALL);
             const folio = document.getElementById("print-folio")?.innerText || "Comprobante";
             const esMovil = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
-            // Estilos del ticket (los mismos de siempre)
             const estilosTicket = `
-        body {
-            margin: 0; padding: 5mm;
-            font-family: 'Courier New', monospace;
-            background: #FFF; color: #000;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-        }
-        #areaImpresion { width: 80mm; margin: auto; position: relative; z-index: 1; }
-        #areaImpresion > .contenido-impresion { position: relative; z-index: 1; }
-        .logo-marca-agua {
-            position: absolute; top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            width: 70%; opacity: 0.10;
-            z-index: 0; pointer-events: none;
-        }
-        @page { size: 80mm auto; margin: 2mm; }
-        table { width: 100%; }
-        img { max-width: 100%; }
-    `;
+    /* ===== HOJA NORMAL (TICKET 70mm+ x 139.7mm CENTRADO CON 10mm ARRIBA) ===== */
+    @page {
+        size: letter portrait; /* o A4 portrait */
+        margin: 10mm !important;
+    }
 
-            // Estructura interna del ticket (logo de marca de agua + contenido)
+    html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        display: block !important;
+    }
+    body {
+        font-family: 'Courier New', monospace;
+        background: #FFF;
+        color: #000;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    /* ===== TICKET: 10mm arriba, centrado horizontal, alto media carta ===== */
+    body > #areaImpresion {
+        width: auto !important;
+        min-width: 70mm !important;
+        max-width: 95mm !important;
+        height: 139.7mm !important;
+        min-height: 139.7mm !important;
+        max-height: 139.7mm !important;
+        box-sizing: border-box !important;
+        margin: 10mm auto 0 auto !important; /* 10mm arriba */
+        padding: 0 2mm !important;
+        position: relative;
+        display: block;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        break-after: page;
+        page-break-after: always;
+    }
+    #areaImpresion > .contenido-impresion {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        min-height: calc(139.7mm - 10mm);
+        box-sizing: border-box;
+        margin: 0 !important;
+        padding: 0 !important;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 6px;
+    }
+    #areaImpresion .contenido-impresion > :first-child {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+
+    .logo-marca-agua {
+        position: absolute; top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        width: 70%; opacity: 0.10;
+        z-index: 0; pointer-events: none;
+    }
+    table { width: 100%; table-layout: auto; border-collapse: collapse; }
+    th, td { overflow-wrap: anywhere; word-break: break-word; }
+    img { max-width: 100%; height: auto; }
+
+    /* ===== ESPACIADO CÓMODO ENTRE TEXTO Y TEXTO ===== */
+    #areaImpresion h4 { font-size: 1.2rem !important; margin: 0 0 4px !important; letter-spacing: 0.8px !important; }
+    #areaImpresion p { margin: 4px 0 !important; line-height: 1.4 !important; }
+    #areaImpresion .contenido-impresion > div {
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+        padding-top: 3px !important;
+        padding-bottom: 3px !important;
+    }
+    #areaImpresion .contenido-impresion > div:first-child {
+        padding-top: 5px !important;
+    }
+    #areaImpresion .contenido-impresion > div:first-child p { font-size: 0.85rem !important; }
+    #print-folio { font-size: 1rem !important; padding: 10px 0 !important; margin: 6px 0 !important; }
+    #print-cliente { font-size: 1.02rem !important; line-height: 1.35 !important; }
+    .style-ticket-table,
+    #areaImpresion table[style*="font-size: 11px"] { font-size: 0.85rem !important; line-height: 1.45 !important; }
+    .style-ticket-table td,
+    #areaImpresion table[style*="font-size: 11px"] td { padding:10px 0 !important; font-size: 0.85rem !important; }
+    #metodo_pago_dep { font-size: 0.9rem !important; }
+    #costo_total { font-size: 1.2rem !important; padding: 4px 0 !important; }
+    #areaImpresion .contenido-impresion > div:nth-child(5) { margin-top: 6px !important; font-size: 0.8rem !important; }
+`;
+
+            // Ajusta el espaciado entre bloques para llenar media carta respetando 10 mm superiores.
+            function ajustarAMediaCarta(doc) {
+                const area = doc.getElementById('areaImpresion');
+                if (!area) return;
+
+                const contenido = area.querySelector('.contenido-impresion') || area;
+                const pxPorMm = 96 / 25.4;
+                const margenSupPx = 10 * pxPorMm;
+                const maxAltoPx = (139.7 * pxPorMm) - margenSupPx; // ~490 px
+
+                contenido.style.transform = '';
+                contenido.style.transformOrigin = '';
+                contenido.style.zoom = '';
+                contenido.style.marginTop = '10px';
+                contenido.style.paddingTop = '10px';
+                contenido.style.gap = '10px';
+                area.style.marginTop = '10mm';
+
+                const bloques = Array.from(contenido.children);
+                if (bloques.length > 1) {
+                    contenido.style.gap = '0px';
+                    const altoSinGap = bloques.reduce((acc, el) => acc + el.getBoundingClientRect().height, 0);
+                    const huecoLibre = maxAltoPx - altoSinGap;
+
+                    if (huecoLibre > 0) {
+                        const gap = huecoLibre / (bloques.length - 4);
+                        contenido.style.gap = `${gap.toFixed(1)}px`;
+                    } else if (contenido.scrollHeight > maxAltoPx) {
+                        const escala = maxAltoPx / contenido.scrollHeight;
+                        contenido.style.transformOrigin = 'top center';
+                        contenido.style.transform = `scale(${escala})`;
+                    }
+                }
+            }
             const ticketHTML = `
         <div id="areaImpresion">
             <img src="/cfsistem/public/assets/logo.png"

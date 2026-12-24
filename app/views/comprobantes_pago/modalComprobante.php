@@ -637,7 +637,21 @@
                         timer: 1500,
                         showConfirmButton: false
                     });
-                    location.reload();
+
+                    const modalEl = document.getElementById('modalCotizacion');
+                    const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+
+                    await new Promise((resolve) => {
+                        // Si ya no está visible, resolver de inmediato
+                        if (!modalEl.classList.contains('show')) {
+                            return resolve();
+                        }
+                        modalEl.addEventListener('hidden.bs.modal', resolve, { once: true });
+                        modal.hide();
+                    });
+
+                    await prepararImpresion(res.id_comprobante); // funciona igual si no devuelve Promise
+                    await cargarComprobantes();
                 } else {
                     Swal.fire('Error', res.message, 'error');
                 }

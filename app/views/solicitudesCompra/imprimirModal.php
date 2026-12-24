@@ -226,7 +226,10 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/html3pdf@0.12.1/dist/html3pdf.bundle.min.js"></script>
 <script>
+    let idImprime = 0;
+
     function prepararImpresion(id) {
+        idImprime = id;
         fetch(`/cfsistem/app/controllers/solicitudesCompraController.php?action=obtenerDetalle&id=${id}`)
             .then(async (res) => {
                 const text = await res.text();
@@ -318,6 +321,7 @@
                 console.error('FETCH ERROR:', err);
             });
     }
+
     /**
       * Imprime el contenido de #areaImpresion usando un iframe oculto.
       * Al terminar de imprimir (o al cancelar), el iframe se elimina automáticamente
@@ -329,25 +333,22 @@
             (navigator.maxTouchPoints && navigator.maxTouchPoints > 2 && /MacIntel/.test(navigator.platform));
 
         const elementoAImprimir = document.getElementById('areaImpresion');
-        const folio = $('#print-folio').text().trim() || 'solicitud';
+
+        // Nombre del documento, ej. "Solicitud numero 123"
+        const nombreDoc = `Solicitud numero ${idImprime}`;
 
         // ==========================================
         // OPCIÓN A: En móvil, generar PDF y descargar
         // ==========================================
         if (esMovil) {
-            // Configuración del PDF (ajusta según necesites)
             const opciones = {
                 margin: [10, 10, 10, 10], // márgenes en mm
-                filename: `Solicitud_${folio}.pdf`,
+                filename: `${nombreDoc}.pdf`,
                 image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: { scale: 2, useCORS: true, letterRendering: true },
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
             };
 
-            // Mostrar un aviso al usuario (opcional)
-            // alert('Generando PDF para descargar...');
-
-            // Generar y descargar el PDF
             html3pdf()
                 .set(opciones)
                 .from(elementoAImprimir)
@@ -364,9 +365,8 @@
         }
 
         // ==========================================
-        // OPCIÓN B: En escritorio, mantener tu impresión por iframe
+        // OPCIÓN B: En escritorio, impresión por iframe
         // ==========================================
-        // (Tu código actual del iframe, que funciona bien en PC)
         const contenido = elementoAImprimir.innerHTML;
 
         const iframe = document.createElement('iframe');
@@ -385,22 +385,22 @@
         doc.write(`
         <html>
             <head>
-                <title>Imprimir ${folio}</title>
+                <title>${nombreDoc}</title>
                 <link rel="icon" type="image/png" href="/cfsistem/public/assets/logo.png">
                 <link rel="shortcut icon" href="/cfsistem/public/assets/logo.ico" type="image/x-icon">
                 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-              <style>
-               body { font-family: 'Inter', sans-serif; padding: 30px; }
-    * { text-transform: uppercase; }
-    .table { background-color: #efefef00 !important; }
-    .table-bordered th, .table-bordered td { border: 1px solid #000 !important; }
-    .fw-bold { font-weight: bold !important; }
-    @media print {
-        .no-print { display: none; }
-        @page { margin: 0 !important; }
-    }
-    .firma-linea { border-top: 1px solid #000; margin-top: 50px; text-align: center; padding-top: 5px; font-size: 12px; }
-</style>
+                <style>
+                    body { font-family: 'Inter', sans-serif; padding: 30px; }
+                    * { text-transform: uppercase; }
+                    .table { background-color: #efefef00 !important; }
+                    .table-bordered th, .table-bordered td { border: 1px solid #000 !important; }
+                    .fw-bold { font-weight: bold !important; }
+                    @media print {
+                        .no-print { display: none; }
+                        @page { margin: 0 !important; }
+                    }
+                    .firma-linea { border-top: 1px solid #000; margin-top: 50px; text-align: center; padding-top: 5px; font-size: 12px; }
+                </style>
             </head>
             <body>
                 <img
@@ -423,10 +423,14 @@
 
         const win = iframe.contentWindow;
 
+        // El PDF suele tomar el título de la página principal: se cambia temporalmente
+        const tituloOriginal = document.title;
+
         let limpiado = false;
         const limpiar = () => {
             if (limpiado) return;
             limpiado = true;
+            document.title = tituloOriginal;
             if (iframe && iframe.parentNode) {
                 iframe.parentNode.removeChild(iframe);
             }
@@ -436,6 +440,7 @@
 
         setTimeout(() => {
             try {
+                document.title = nombreDoc;
                 win.focus();
                 win.print();
             } catch (e) {

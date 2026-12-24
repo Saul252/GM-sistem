@@ -349,6 +349,7 @@ $almacen_usuario = intval($_SESSION['almacen_id'] ?? 0); // 0 es Admin
                 <table id="tablaClientes" class="table table-hover align-middle w-100">
                     <thead>
                         <tr>
+                            <th>ID</th>
                             <th class="ps-3">Nombre Comercial / Razón Social</th>
                             <th>Identificación (RFC)</th>
                             <th>Sucursal</th>
@@ -359,6 +360,12 @@ $almacen_usuario = intval($_SESSION['almacen_id'] ?? 0); // 0 es Admin
                     <tbody>
                         <?php foreach ($clientes as $c): ?>
                             <tr class="fila-cliente" data-almacen-id="<?= $c['almacen_id'] ?>">
+                                <td>
+                                    <span class="badge bg-white text-dark border px-2 py-1 fw-bold"
+                                        style="font-family: monospace;">
+                                        <?= htmlspecialchars($c['id']) ?>
+                                    </span>
+                                </td>
                                 <td class="ps-3">
                                     <div class="fw-bold card-title-text"><?= htmlspecialchars($c['nombre_comercial']) ?>
                                     </div>

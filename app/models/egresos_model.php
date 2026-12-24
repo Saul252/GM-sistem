@@ -194,6 +194,97 @@ class EgresoModel
 
         return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     }
+    public function obtenerGastosFiltros(
+        $desde,
+        $hasta,
+        $almacen_id = 0,
+        $categoria_gasto_id = 0,
+        $metodo_filtro = 'todos'
+    ) {
+        $where = "";
+        $types = "ss";
+        $params = [$desde . " 00:00:00", $hasta . " 23:59:59"];
+
+        if ($almacen_id > 0) {
+            $where .= " AND g.almacen_id = ?";
+            $types .= "i";
+            $params[] = $almacen_id;
+        }
+
+        if ($categoria_gasto_id > 0) {
+            $where .= " AND g.categoria_id = ?";
+            $types .= "i";
+            $params[] = $categoria_gasto_id;
+        }
+
+        if ($metodo_filtro !== 'todos') {
+            $where .= " AND LOWER(COALESCE(g.metodo_pago, 'efectivo')) LIKE ?";
+            $types .= "s";
+            $params[] = "%" . strtolower($metodo_filtro) . "%";
+        }
+
+        $sql = "SELECT
+            g.id,
+            g.folio,
+            g.fecha_gasto AS fecha,
+            g.beneficiario AS entidad,
+            g.total,
+            COALESCE(g.metodo_pago, 'efectivo') AS metodo_pago,
+            'gasto' AS tipo,
+            (
+                SELECT GROUP_CONCAT(
+                    CONCAT(IFNULL(de.nombre, ''), '|||', IFNULL(de.direccion, ''), '|||', IFNULL(de.id, ''))
+                    SEPARATOR ';;;'
+                )
+                FROM documentos_egresos de
+                WHERE de.gasto_id = g.id AND de.activo = 1
+            ) AS documento_url,
+            (
+                  SELECT GROUP_CONCAT(
+        CONCAT(
+            IFNULL(dg.descripcion, ''), ' (',
+            IFNULL(dg.cantidad, 0), ')'
+        )
+        SEPARATOR ', '
+    )
+                FROM detalle_gasto dg
+                WHERE dg.gasto_id = g.id
+            ) AS detalle_descripciones,
+            g.categoria_id,
+            COALESCE(cat.nombre, 'Sin categoría') AS categoria_nombre,
+            a.nombre AS almacen_nombre,
+            g.estado
+        FROM gastos g
+        JOIN almacenes a ON g.almacen_id = a.id
+        LEFT JOIN gastos_categorias cat ON cat.id = g.categoria_id
+        WHERE g.fecha_gasto BETWEEN ? AND ?
+          AND g.estado != 'cancelado'
+          $where
+        ORDER BY g.fecha_gasto DESC, g.id DESC";
+
+        return $this->ejecutarConsulta($sql, $types, $params);
+    }
+    /* =========================================================
+     * Ejecución común
+     * ========================================================= */
+    private function ejecutarConsulta($sql, $types, $params)
+    {
+        $stmt = $this->db->prepare($sql);
+        if (!$stmt) {
+            error_log("Error en prepare: " . $this->db->error);
+            return [];
+        }
+
+        $stmt->bind_param($types, ...$params);
+
+        if (!$stmt->execute()) {
+            error_log("Error en execute: " . $stmt->error);
+            return [];
+        }
+
+        return $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    }
+
     /**
      * 2. REGISTRA UN GASTO (CON EVIDENCIA Y DESCRIPCIÓN)
      * Según tu tabla 'gastos' y 'detalle_gasto'

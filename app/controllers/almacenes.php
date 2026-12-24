@@ -49,7 +49,7 @@ class AlmacenController
             $todosLosAlmacenes = $this->model->getAlmacenesDestino($almacen_usuario);
 
             // 2. Cargamos el inventario detallado para el DataTable
-            $productos = $this->model->getInventario($almacen_usuario);
+            //  $productos = $this->model->getInventario($almacen_usuario);
 
             $unidadesMedida = $this->model->getUnidadesMedida();
 
@@ -69,13 +69,12 @@ class AlmacenController
                 $categorias = [];
             if ($almacenes === null)
                 $almacenes = [];
-            if ($productos === null)
-                $productos = [];
+
             if ($resumenData === null) {
                 $resumenData = [
                     'tipo' => 'error',
                     'nombre' => 'No disponible',
-                    'mis_productos' => 0,
+
                     'total_sistema' => 0
                 ];
             }

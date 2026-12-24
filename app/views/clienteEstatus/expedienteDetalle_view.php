@@ -746,126 +746,6 @@
         }
     </script>
 
-    <script>
-        async function imprimirEstadoCuenta() {
-            try {
-                const params = new URLSearchParams(window.location.search);
-                const id = params.get('id');
-
-                const fechaInicio = document.getElementById('fecha_inicio')?.value || '';
-                const fechaFin = document.getElementById('fecha_fin')?.value || '';
-
-                const res = await fetch(
-                    `/cfsistem/app/controllers/clienteExpedienteController.php?action=getEstadoCuentaCliente&id_cliente=${id}&fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`
-                );
-
-                const data = await res.json();
-
-                if (data?.status !== 'success') {
-                    return Swal.fire('Error', 'No se pudo cargar el estado de cuenta', 'error');
-                }
-
-                const { cliente, expediente = [], resumen = {} } = data;
-
-                const w = window.open('', '_blank', 'width=1100,height=700');
-                if (!w) {
-                    return Swal.fire('Error', 'El navegador bloqueó la ventana emergente', 'error');
-                }
-
-                const diasTranscurridos = (fecha) => {
-                    const inicio = new Date(fecha);
-                    return Math.floor((Date.now() - inicio.getTime()) / 86400000);
-                };
-
-                const formatoMoneda = (valor) => `$${parseFloat(valor || 0).toFixed(2)}`;
-
-                const filas = expediente.map(v => `
-                    <tr>
-                        <td><small style="font-size:7px;color:#6c757d;">vencio hace: ${diasTranscurridos(v.fecha)} días</small></td>
-                        <td>
-                            <small style="font-size:7px;color:#6c757d;">
-                                ${new Date(v.fecha).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })}
-                            </small>
-                        </td>
-                        <td>${v.folio}</td>
-                        <td style="text-align:right;">${formatoMoneda(v.total)}</td>
-                        <td style="text-align:right;">${formatoMoneda(v.total_pagado)}</td>
-                        <td style="text-align:right;">${formatoMoneda((parseFloat(v.total) || 0) - (parseFloat(v.total_pagado) || 0))}</td>
-                    </tr>
-                `).join('');
-
-                const doc = `
-                <html>
-                <head>
-                    <title>Estado de Cuenta</title>
-                    <link rel="icon" type="image/png" href="/cfsistem/public/assets/logo.png">
-                    <link rel="shortcut icon" href="/cfsistem/public/assets/logo.ico" type="image/x-icon">
-                    <style>
-                        body { font-family:Arial,sans-serif; font-size:10px; padding:20px; }
-                        table { border-collapse:collapse; width:100%; }
-                        th,td { border:1px solid #ccc; padding:8px; font-size:8px; }
-                        th { background:#f3f4f6; }
-                    </style>
-                </head>
-                <body>
-                    <img src="/cfsistem/public/assets/logo.ico"
-                        style="position: fixed; top: 19.5%; left: 50%; transform: translate(-50%, -50%);
-                               width: 180px; opacity: 0.08; z-index: -1;">
-                    <div style="border-bottom:2px solid #007aff; padding-bottom:12px; margin-bottom:20px;">
-                        <h1 style="margin:0; color: #007aff">ESTADO DE CUENTA</h1>
-                        <h2 style="margin:0;color:#1f2937;">${cliente.nombre_comercial}</h2>
-                        <p style="margin:4px 0;color:#6b7280;">RFC: <b>${cliente.rfc || ''}</b></p>
-                        <p style="margin:4px 0;color:#6b7280;">Dirección: <b>${cliente.direccion || ''}</b></p>
-                    </div>
-                    <div style="display:flex; gap:10px; margin-bottom:20px;">
-                        <div style="flex:1; background:#f3f4f6; border-left:4px solid #3b82f6; padding:10px; border-radius:8px;">
-                            <div style="font-size:10px;color:#6b7280;">TOTAL COMPRADO</div>
-                            <div style="font-size:16px;font-weight:bold;">
-                                $${(resumen.total_comprado || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}
-                            </div>
-                        </div>
-                        <div style="flex:1; background:#f3f4f6; border-left:4px solid #10b981; padding:10px; border-radius:8px;">
-                            <div style="font-size:10px;color:#6b7280;">TOTAL PAGADO</div>
-                            <div style="font-size:16px;font-weight:bold;">
-                                $${(resumen.total_pagado || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}
-                            </div>
-                        </div>
-                        <div style="flex:1; background:#f3f4f6; border-left:4px solid #ef4444; padding:10px; border-radius:8px;">
-                            <div style="font-size:10px;color:#6b7280;">SALDO</div>
-                            <div style="font-size:16px;font-weight:bold;">
-                                $${(resumen.saldo_total || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}
-                            </div>
-                        </div>
-                    </div>
-                    <div style="border:1px solid #e5e7eb; border-radius:10px; overflow:hidden; background:#fff;">
-                        <table cellpadding="6" cellspacing="0" style="width:60%; margin:0 auto;">
-                            <thead>
-                                <tr>
-                                    <th style="text-align:left;">Dias vencidos</th>
-                                    <th style="text-align:left;">Fecha</th>
-                                    <th style="text-align:left;">Folio de venta</th>
-                                    <th style="text-align:right;">Total Compra</th>
-                                    <th style="text-align:right;">Abono</th>
-                                    <th style="text-align:right;">Saldo</th>
-                                </tr>
-                            </thead>
-                            <tbody>${filas}</tbody>
-                        </table>
-                    </div>
-                </body>
-                </html>
-                `;
-
-                w.document.write(doc);
-                w.document.close();
-                w.onload = () => { w.print(); };
-
-            } catch (error) {
-                console.error(error);
-                Swal.fire('Error', 'Ocurrió un error al generar el estado de cuenta', 'error');
-            }
-        }
-    </script>
 
     <script>
         // ============================================================
@@ -1132,7 +1012,6 @@
             $('#div_p').toggleClass('d-none', $('#f_rango').val() !== 'personalizado');
             getVentas();
         }
-
         function imprimirContenidoModal() {
             const folio = $('#spanFolio').text();
             const cliente = $('#detCliente').text();
@@ -1145,161 +1024,267 @@
             const total = $('#detTotalLabel').text();
             const saldo = $('#detSaldoLabel').text();
 
-            const ventanaImpresion = window.open('', '_blank');
+            const doc = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <title>Venta - Folio ${folio}</title>
+            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+            <style>
+                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 30px; color: #333; }
+                .ticket-header { border-bottom: 2px solid #007aff; padding-bottom: 15px; margin-bottom: 20px; }
+                .meta-box { background: #f8f9fa; padding: 12px; border-radius: 8px; margin-bottom: 15px; }
+                .section-title { font-size: 0.85rem; font-weight: bold; text-transform: uppercase; color: #666; margin-top: 25px; margin-bottom: 10px; letter-spacing: 0.5px; }
+                .table-responsive { max-height: none !important; overflow: visible !important; }
+                .d-none { display: none !important; }
+                @media print { body { padding: 20px; } }
+                @page { margin: 0; }
+            </style>
+        </head>
+        <body>
+            <div id="areaImpresion" class="text-uppercase bg-white" style="min-height: 650px; font-size: 0.95rem;">
+                <img src="/cfsistem/public/assets/logo.ico"
+                    style="position: fixed; top: 30%; left: 50%; transform: translate(-50%, -50%); width: 240px; opacity: 0.08; z-index: 1; pointer-events: none;">
 
-            ventanaImpresion.document.write(`
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <title>Venta - Folio ${folio}</title>
-                    <link rel="icon" type="image/png" href="/cfsistem/public/assets/logo.png">
-                    <link rel="shortcut icon" href="/cfsistem/public/assets/logo.ico" type="image/x-icon">
-                    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-                    <style>
-                        body {font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; padding: 30px; color: #333; }
-                        .ticket-header { border-bottom: 2px solid #007aff; padding-bottom: 15px; margin-bottom: 20px; }
-                        .meta-box { background: #f8f9fa; padding: 12px; border-radius: 8px; margin-bottom: 15px; }
-                        .section-title { font-size: 0.85rem; font-weight: bold; text-transform: uppercase; color: #666; margin-top: 25px; margin-bottom: 10px; letter-spacing: 0.5px; }
-                        .table-responsive { max-height: none !important; overflow: visible !important; }
-                        .d-none { display: none !important; }
-                        @media print {
-                            body { padding: 20px; }
-                            .btn-imprimir { display: none; }
-                        }
-                        @page { margin: 0; }
-                    </style>
-                </head>
-                <body>
-                    <div id="areaImpresion" class="text-uppercase bg-white" style="min-height: 650px; font-size: 0.95rem;">
-                        <img src="/cfsistem/public/assets/logo.ico"
-                            style="position: fixed; top: 30%; left: 50%; transform: translate(-50%, -50%);
-                                   width: 240px; opacity: 0.08; z-index: 1; pointer-events: none;">
-                        <div>
-                            <div>
-                                <img src="/cfsistem/public/assets/logo.ico" alt="Logo" width="55" height="55" class="me-3">
-                                <div class="ticket-header d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <h4 class="fw-bold m-0">CF SYSTEM</h4>
-                                        <small class="text-body-secondary">Reporte de Operación de Venta</small>
-                                    </div>
-                                    <div class="text-end">
-                                        <h5 class="text-primary fw-bold m-0">Folio: ${folio}</h5>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="row g-3">
-                            <div class="col-6">
-                                <div class="meta-box">
-                                    <small class="text-body-secondary d-block text-uppercase fw-semibold" style="font-size:0.7rem;">Cliente</small>
-                                    <span class="fw-bold">${cliente}</span>
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <div class="meta-box">
-                                    <small class="text-body-secondary d-block text-uppercase fw-semibold" style="font-size:0.7rem;">Almacén Origen</small>
-                                    <span class="fw-bold">${almacen}</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="section-title">📦 Productos</div>
-                        <div class="table-responsive" style="max-height: 180px;">
-                            <table class="table table-sm align-middle mb-0">
-                                <thead class="table-light">
-                                    <tr class="small text-uppercase">
-                                        <th>Producto</th>
-                                        <th class="text-center">Venta</th>
-                                        <th class="text-center">Surtido</th>
-                                        <th class="text-center text-danger">Falta</th>
-                                        <th class="text-center d-none">Entrega</th>
-                                    </tr>
-                                </thead>
-                                <tbody>${tablaProductos}</tbody>
-                            </table>
-                        </div>
-                        <div class="row g-3 py-5">
-                            <div class="col-12">
-                                <div class="card border-0 shadow-sm">
-                                    <div class="card-header bg-white fw-bold small text-uppercase text-body-secondary">
-                                        Historial de Pagos
-                                    </div>
-                                    <div class="table-responsive" style="max-height: 180px;">
-                                        <table class="table table-sm align-middle mb-0">
-                                            <thead class="table-light">
-                                                <tr class="small text-uppercase">
-                                                    <th>Fecha</th>
-                                                    <th>Monto</th>
-                                                    <th>Método</th>
-                                                    <th>REFERENCIA</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>${tablaPagos}</tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-12 d-none">
-                                <div class="card border-0 shadow-sm">
-                                    <div class="card-header bg-white fw-bold small text-uppercase text-body-secondary">
-                                        Historial de Entregas
-                                    </div>
-                                    <div class="table-responsive" style="max-height: 180px;">
-                                        <table class="table table-sm align-middle mb-0">
-                                            <thead class="table-light">
-                                                <tr class="small text-uppercase">
-                                                    <th>Fecha</th>
-                                                    <th>Responsable</th>
-                                                    <th>Producto</th>
-                                                    <th class="text-center">Cant</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>${tablaEntregas}</tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="row justify-content-end mt-4">
-                            <div class="col-5">
-                                <table class="table table-sm table-borderless border-top pt-2">
-                                    <tr>
-                                        <td class="text-end text-body-secondary">Total Venta:</td>
-                                        <td class="text-end fw-bold">${total}</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="text-end text-body-secondary">Saldo Pendiente:</td>
-                                        <td class="text-end fw-bold text-danger">${saldo}</td>
-                                    </tr>
-                                </table>
-                            </div>
+                <img src="/cfsistem/public/assets/logo.ico" alt="Logo" width="55" height="55" class="me-3">
+                <div class="ticket-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <h4 class="fw-bold m-0">CF SYSTEM</h4>
+                        <small class="text-body-secondary">Reporte de Operación de Venta</small>
+                    </div>
+                    <div class="text-end">
+                        <h5 class="text-primary fw-bold m-0">Folio: ${folio}</h5>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-6">
+                        <div class="meta-box">
+                            <small class="text-body-secondary d-block fw-semibold" style="font-size:0.7rem;">Cliente</small>
+                            <span class="fw-bold">${cliente}</span>
                         </div>
                     </div>
-                    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"><\/script>
-                    <script>
-                        window.addEventListener('DOMContentLoaded', () => {
-                            const esMovil = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-                            setTimeout(() => {
-                                if (esMovil) {
-                                    const elementoParaConvertir = document.getElementById('areaImpresion');
-                                    const opciones = {
-                                        margin: 1,
-                                        filename: 'expediente_${folio}.pdf',
-                                        image: { type: 'jpeg', quality: 0.98 },
-                                        html2canvas: { scale: 2, useCORS: true },
-                                        jsPDF: { unit: 'cm', format: 'letter', orientation: 'portrait' }
-                                    };
-                                    html2pdf().set(opciones).from(elementoParaConvertir).save();
-                                } else {
-                                    window.print();
-                                }
-                            }, 1000);
-                        });
-                    <\/script>
-                </body>
-                </html>
-            `);
+                    <div class="col-6">
+                        <div class="meta-box">
+                            <small class="text-body-secondary d-block fw-semibold" style="font-size:0.7rem;">Almacén Origen</small>
+                            <span class="fw-bold">${almacen}</span>
+                        </div>
+                    </div>
+                </div>
 
-            ventanaImpresion.document.close();
+                <div class="section-title">📦 Productos</div>
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="small">
+                            <th>Producto</th>
+                            <th class="text-center">Venta</th>
+                            <th class="text-center">Surtido</th>
+                            <th class="text-center text-danger">Falta</th>
+                            <th class="text-center d-none">Entrega</th>
+                        </tr>
+                    </thead>
+                    <tbody>${tablaProductos}</tbody>
+                </table>
+
+                <div class="section-title">Historial de Pagos</div>
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr class="small">
+                            <th>Fecha</th>
+                            <th>Monto</th>
+                            <th>Método</th>
+                            <th>Referencia</th>
+                        </tr>
+                    </thead>
+                    <tbody>${tablaPagos}</tbody>
+                </table>
+
+                <div class="d-none">
+                    <div class="section-title">Historial de Entregas</div>
+                    <table class="table table-sm align-middle mb-0">
+                        <tbody>${tablaEntregas}</tbody>
+                    </table>
+                </div>
+
+                <div class="row justify-content-end mt-4">
+                    <div class="col-5">
+                        <table class="table table-sm table-borderless border-top pt-2">
+                            <tr>
+                                <td class="text-end text-body-secondary">Total Venta:</td>
+                                <td class="text-end fw-bold">${total}</td>
+                            </tr>
+                            <tr>
+                                <td class="text-end text-body-secondary">Saldo Pendiente:</td>
+                                <td class="text-end fw-bold text-danger">${saldo}</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"><\/script>
+        </body>
+        </html>
+    `;
+
+            const esMovil = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+            // En celular descarga el PDF; en computadora abre el diálogo de impresión
+            const descargarPDF = (w) => {
+                w.html2pdf().set({
+                    margin: 1,
+                    filename: `expediente_${folio}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true },
+                    jsPDF: { unit: 'cm', format: 'letter', orientation: 'portrait' }
+                }).from(w.document.getElementById('areaImpresion')).save();
+            };
+
+            abrirVisorImpresion(doc, esMovil ? descargarPDF : null);
+        }
+        function abrirVisorImpresion(html, alImprimir) {
+            document.getElementById('visorImpresion')?.remove();
+
+            const overlay = document.createElement('div');
+            overlay.id = 'visorImpresion';
+            overlay.tabIndex = -1;
+            overlay.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;';
+
+            overlay.innerHTML = `
+        <div class="bg-white rounded-3 shadow d-flex flex-column overflow-hidden"
+             style="width:min(1000px,100%);height:90vh;">
+            <div class="d-flex justify-content-end gap-2 p-2 border-bottom">
+                <button type="button" class="btn btn-primary btn-sm" data-accion="imprimir" disabled>
+                    <i class="bi bi-printer"></i> Imprimir
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-accion="cerrar">Cerrar</button>
+            </div>
+            <iframe style="flex:1;width:100%;border:0;"></iframe>
+        </div>`;
+
+            const iframe = overlay.querySelector('iframe');
+            const btnImprimir = overlay.querySelector('[data-accion="imprimir"]');
+            const cerrar = () => overlay.remove();
+
+            const imprimir = () => {
+                const w = iframe.contentWindow;
+                if (alImprimir) return alImprimir(w);
+                w.focus();
+                w.print();
+            };
+
+            const teclaEsc = e => {
+                if (e.key !== 'Escape') return;
+                e.stopPropagation(); // evita que también se cierre el modal de detalle
+                cerrar();
+            };
+
+            overlay.addEventListener('click', e => { if (e.target === overlay) cerrar(); }); // clic fuera
+            overlay.addEventListener('keydown', teclaEsc);
+            overlay.querySelector('[data-accion="cerrar"]').onclick = cerrar;
+            btnImprimir.onclick = imprimir;
+
+            iframe.onload = () => {
+                btnImprimir.disabled = false;
+                iframe.contentDocument.addEventListener('keydown', teclaEsc);
+                imprimir();
+            };
+            iframe.srcdoc = html;
+
+            // Si el modal de Bootstrap está abierto, el visor va dentro para que no le robe el foco
+            (document.querySelector('.modal.show') || document.body).appendChild(overlay);
+            overlay.focus();
+        }
+        async function imprimirEstadoCuenta() {
+            try {
+                const id = new URLSearchParams(window.location.search).get('id');
+                const fechaInicio = document.getElementById('fecha_inicio')?.value || '';
+                const fechaFin = document.getElementById('fecha_fin')?.value || '';
+
+                const res = await fetch(
+                    `/cfsistem/app/controllers/clienteExpedienteController.php?action=getEstadoCuentaCliente&id_cliente=${id}&fecha_inicio=${fechaInicio}&fecha_fin=${fechaFin}`
+                );
+                const data = await res.json();
+
+                if (data?.status !== 'success') {
+                    return Swal.fire('Error', 'No se pudo cargar el estado de cuenta', 'error');
+                }
+
+                const { cliente, expediente = [], resumen = {} } = data;
+
+                const diasTranscurridos = (fecha) =>
+                    Math.floor((Date.now() - new Date(fecha).getTime()) / 86400000);
+
+                const formatoMoneda = (valor) =>
+                    '$' + Number(valor || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+                const filas = expediente.map(v => `
+            <tr>
+                <td>venció hace: ${diasTranscurridos(v.fecha)} días</td>
+                <td>${new Date(v.fecha).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
+                <td>${v.folio}</td>
+                <td style="text-align:right;">${formatoMoneda(v.total)}</td>
+                <td style="text-align:right;">${formatoMoneda(v.total_pagado)}</td>
+                <td style="text-align:right;">${formatoMoneda((parseFloat(v.total) || 0) - (parseFloat(v.total_pagado) || 0))}</td>
+            </tr>
+        `).join('');
+
+                const tarjeta = (titulo, valor, color) => `
+            <div style="flex:1; background:#f3f4f6; border-left:4px solid ${color}; padding:10px; border-radius:8px;">
+                <div style="font-size:10px;color:#6b7280;">${titulo}</div>
+                <div style="font-size:16px;font-weight:bold;">${formatoMoneda(valor)}</div>
+            </div>`;
+
+                const doc = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <title>Estado de Cuenta</title>
+                <style>
+                    body { font-family:Arial,sans-serif; font-size:10px; padding:20px; }
+                    table { border-collapse:collapse; width:100%; }
+                    th,td { border:1px solid #ccc; padding:8px; font-size:8px; }
+                    th { background:#f3f4f6; text-align:left; }
+                </style>
+            </head>
+            <body>
+                <img src="/cfsistem/public/assets/logo.ico"
+                    style="position:fixed; top:19.5%; left:50%; transform:translate(-50%,-50%); width:180px; opacity:0.08; z-index:-1;">
+                <div style="border-bottom:2px solid #007aff; padding-bottom:12px; margin-bottom:20px;">
+                    <h1 style="margin:0;color:#007aff;">ESTADO DE CUENTA</h1>
+                    <h2 style="margin:0;color:#1f2937;">${cliente.nombre_comercial}</h2>
+                    <p style="margin:4px 0;color:#6b7280;">RFC: <b>${cliente.rfc || ''}</b></p>
+                    <p style="margin:4px 0;color:#6b7280;">Dirección: <b>${cliente.direccion || ''}</b></p>
+                </div>
+                <div style="display:flex; gap:10px; margin-bottom:20px;">
+                    ${tarjeta('TOTAL COMPRADO', resumen.total_comprado, '#3b82f6')}
+                    ${tarjeta('TOTAL PAGADO', resumen.total_pagado, '#10b981')}
+                    ${tarjeta('SALDO', resumen.saldo_total, '#ef4444')}
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Días vencidos</th>
+                            <th>Fecha</th>
+                            <th>Folio de venta</th>
+                            <th style="text-align:right;">Total Compra</th>
+                            <th style="text-align:right;">Abono</th>
+                            <th style="text-align:right;">Saldo</th>
+                        </tr>
+                    </thead>
+                    <tbody>${filas}</tbody>
+                </table>
+            </body>
+            </html>
+        `;
+
+                abrirVisorImpresion(doc); // siempre DESPUÉS de crear doc
+
+            } catch (error) {
+                console.error(error);
+                Swal.fire('Error', 'Ocurrió un error al generar el estado de cuenta', 'error');
+            }
         }
     </script>
 

@@ -1172,6 +1172,43 @@ if ($action === 'obtenerInsumosSelect') {
 
     exit;
 }
+
+if ($action === 'obtenerGastos') {
+
+    header('Content-Type: application/json');
+
+    try {
+
+        // Parámetros por GET o POST
+        $desde = $_REQUEST['desde'] ?? date('Y-m-01');
+        $hasta = $_REQUEST['hasta'] ?? date('Y-m-d');
+        $almacen_id = (int) ($_REQUEST['almacen_id'] ?? 0);
+        $categoria_gasto_id = (int) ($_REQUEST['categoria_gasto_id'] ?? 0);
+        $metodo_filtro = $_REQUEST['metodo_filtro'] ?? 'todos';
+
+        $gastos = $egresoModel->obtenerGastosFiltros(
+            $desde,
+            $hasta,
+            $almacen_id,
+            $categoria_gasto_id,
+            $metodo_filtro
+        );
+
+        echo json_encode([
+            'success' => true,
+            'data' => $gastos
+        ]);
+
+    } catch (Throwable $e) {
+
+        echo json_encode([
+            'success' => false,
+            'message' => $e->getMessage()
+        ]);
+    }
+
+    exit;
+}
 if ($action === 'guardarCategoria') {
 
     // 🔥 LIMPIAR CUALQUIER SALIDA (evita romper JSON)
