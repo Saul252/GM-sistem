@@ -314,7 +314,42 @@ switch ($action) {
 
         exit;
 
+    case 'eliminarProductoTotal':
 
+        while (ob_get_level())
+            ob_end_clean();
+
+        header('Content-Type: application/json');
+
+        try {
+
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                throw new Exception("Método no permitido");
+            }
+
+            $producto_id = intval($_POST['producto_id'] ?? 0);
+
+            if ($producto_id <= 0) {
+                throw new Exception("Producto inválido");
+            }
+
+            $resultado = $productosModel->eliminarProductoTotal($producto_id);
+
+            // Mismo formato de respuesta que tus otras acciones
+            echo json_encode([
+                'status' => $resultado['success'],
+                'message' => $resultado['message']
+            ]);
+
+        } catch (Throwable $e) {
+
+            echo json_encode([
+                'status' => false,
+                'message' => $e->getMessage()
+            ]);
+        }
+
+        exit;
 
     // ========================================
     // ELIMINAR MEDIDA

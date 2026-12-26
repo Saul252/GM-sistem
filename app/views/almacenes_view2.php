@@ -339,6 +339,13 @@
                         title="Editar">
                         <i class="bi bi-pencil fs-6"></i>
                     </button>
+                    <button type="button"
+        class="btn btn-sm rounded-circle p-1 d-inline-flex align-items-center justify-content-center shadow-none text-danger border"
+        style="width:32px;height:32px;"
+        onclick="eliminarProducto(${Number(pid)})"
+        title="Eliminar">
+    <i class="bi bi-trash fs-6"></i>
+</button>
                 </td>
             </tr>`;
                 });
@@ -1071,6 +1078,44 @@
             // ============ DESCARGAR ============
             const fecha = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
             XLSX.writeFile(wb, `${nombreArchivo}_${fecha}.xlsx`);
+        }
+        async function eliminarProducto(id) {
+            const confirma = await Swal.fire({
+                title: '¿Eliminar producto?',
+                text: 'Se borrará de todos los almacenes y no se puede deshacer.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar',
+                confirmButtonColor: '#dc3545'
+            });
+            if (!confirma.isConfirmed) return;
+
+            Swal.fire({
+                title: 'Eliminando...',
+                allowOutsideClick: false,
+                didOpen: () => Swal.showLoading()
+            });
+
+            const fd = new FormData();
+            fd.append('producto_id', id);
+
+            try {
+                const resp = await fetch('/cfsistem/app/controllers/productosController.php?action=eliminarProductoTotal', {
+                    method: 'POST',
+                    body: fd
+                });
+                if (!resp.ok) throw new Error(`Error del servidor (HTTP ${resp.status})`);
+
+                const res = await resp.json();
+                if (!res.status) throw new Error(res.message || 'No se pudo eliminar');
+
+                await Swal.fire('Eliminado', res.message, 'success');
+                location.reload();
+            } catch (error) {
+                console.error('Error al eliminar producto:', error);
+                Swal.fire('Error', error.message, 'error');
+            }
         }
     </script>
 </body>

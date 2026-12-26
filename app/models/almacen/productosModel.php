@@ -1664,4 +1664,52 @@ class ProductoModel
 
         return $medidas;
     }
+    public function eliminarProductoTotal($productoId)
+    {
+        // Cambia por el nombre de la tabla que usa guardarOpcionMedida()
+        $tablaMedidas = 'opciones_de_medida_adicional';
+
+        try {
+            $productoId = (int) $productoId;
+            $this->db->begin_transaction();
+
+            // Primero las tablas que dependen del producto, al final el producto
+            $consultas = [
+                "DELETE FROM inventario WHERE producto_id = ?",
+                "DELETE FROM precios_producto WHERE producto_id = ?",
+                "DELETE FROM $tablaMedidas WHERE producto_id = ?",
+                "DELETE FROM productos WHERE id = ?"
+            ];
+
+            $borrados = 0;
+            foreach ($consultas as $sql) {
+                $stmt = $this->db->prepare($sql);
+                if (!$stmt)
+                    throw new Exception("Error prepare: " . $this->db->error);
+
+                $stmt->bind_param("i", $productoId);
+                if (!$stmt->execute())
+                    throw new Exception("Error al eliminar: " . $stmt->error);
+
+                $borrados = $stmt->affected_rows; // queda el de la última consulta
+            }
+
+            if ($borrados === 0)
+                throw new Exception("El producto no existe");
+
+            $this->db->commit();
+            return ['success' => true, 'message' => 'Producto eliminado totalmente'];
+
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            error_log($e->getMessage());
+
+            // 1451: el producto está ligado a otros registros (llave foránea)
+            $mensaje = $e->getCode() == 1451
+                ? 'No se puede eliminar: el producto tiene ventas, compras u otros movimientos'
+                : $e->getMessage();
+
+            return ['success' => false, 'message' => $mensaje];
+        }
+    }
 }
