@@ -270,6 +270,7 @@ class MovimientoModel
                 p.sku,
                 p.factor_conversion, 
                 p.unidad_reporte, 
+                 p.unidad_medida, 
                 m.cantidad, 
                 ao.nombre AS origen, 
                 a.nombre as destino,
@@ -328,8 +329,9 @@ JOIN almacenes a
                 COUNT(*)        AS total_productos,
                 MAX(p.factor_conversion) AS factor_conversion,
                 MAX(p.unidad_reporte)    AS unidad_reporte,
+                 MAX(p.unidad_medida)    AS unidad_medida,
                 GROUP_CONCAT(
-                    CONCAT(p.nombre, '§', m.cantidad, '§', p.factor_conversion, '§', p.unidad_reporte)
+                    CONCAT(p.nombre, '§', m.cantidad, '§', p.factor_conversion, '§', p.unidad_reporte, '§', p.unidad_medida)
                     SEPARATOR '|'
                 ) AS productos_lista
 
@@ -388,6 +390,7 @@ JOIN almacenes a
                 p.nombre AS producto,
                 p.factor_conversion, 
                 p.unidad_reporte, 
+                p.unidad_medida as unidad_medida ,
                 m.cantidad, 
                 ad.nombre AS destino, 
                 m.usuario_recibe_id
@@ -442,11 +445,11 @@ JOIN almacenes a
                 SUM(CASE WHEN m.usuario_recibe_id IS NOT NULL THEN 1 ELSE 0 END) AS recibidos,
                 MAX(p.factor_conversion) AS factor_conversion,
                 MAX(p.unidad_reporte)    AS unidad_reporte,
-                GROUP_CONCAT(
-                    CONCAT(p.nombre, '§', m.cantidad, '§', p.factor_conversion, '§', p.unidad_reporte)
+               MAX(p.unidad_medida) as unidad_medida,
+                  GROUP_CONCAT(
+                    CONCAT(p.nombre, '§', m.cantidad, '§', p.factor_conversion, '§', p.unidad_reporte, '§', p.unidad_medida)
                     SEPARATOR '|'
                 ) AS productos_lista
-
             FROM movimientos m
 
             INNER JOIN productos p 
