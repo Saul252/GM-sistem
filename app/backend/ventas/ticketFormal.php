@@ -447,6 +447,9 @@
         const idVenta = urlParams.get('id') || urlParams.get('id_venta') || 0;
         const mostrarPrecios = urlParams.get('precios') !== '0';
 
+        // 🔥 MODIFICACIÓN: variable global para guardar el folio actual
+        let folioActual = '';
+
         document.addEventListener('DOMContentLoaded', () => {
             if (!idVenta || idVenta === '0') {
                 document.getElementById('cargando').innerText = 'ERROR: ID DE VENTA NO PROPORCIONADO EN LA URL.';
@@ -495,6 +498,10 @@
         function renderizarTicket(data) {
             const { venta, detalles, pagos } = data;
             console.log(data);
+
+            // 🔥 MODIFICACIÓN: guardar el folio en variable global y actualizar <title>
+            folioActual = (venta.folio || '').toString().trim();
+            document.title = folioActual ? `Remision_${folioActual}` : 'Remisión';
 
             document.getElementById('almacen-nombre').innerText = (venta.nombre_almacen || '').toUpperCase();
             document.getElementById('almacen-direccion').innerText = venta.direccion_almacen || '';
@@ -728,12 +735,22 @@
         function procesarImpresion() {
             const esMovil = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
             const elemento = document.getElementById('contenedor-remision');
-            const folio = document.getElementById('ticket-folio').innerText || idVenta;
+
+            // 🔥 MODIFICACIÓN: obtener el folio con fallbacks y usarlo como nombre
+            const folio = folioActual
+                || (document.getElementById('ticket-folio')?.innerText || '').trim()
+                || idVenta;
+
+            const nombreArchivo = `Remision_${folio}`;
+
+            // 🔥 MODIFICACIÓN: reforzar el <title> justo antes de imprimir
+            // (el navegador lo usa como nombre sugerido al elegir "Guardar como PDF")
+            document.title = nombreArchivo;
 
             if (esMovil) {
                 const opciones = {
                     margin: [8, 8, 8, 8],
-                    filename: `Remision_Premium_${folio}.pdf`,
+                    filename: `${nombreArchivo}.pdf`,
                     image: { type: 'jpeg', quality: 0.98 },
                     html2canvas: { scale: 2, useCORS: true, letterRendering: true },
                     jsPDF: { unit: 'mm', format: 'a5', orientation: 'landscape' }

@@ -568,7 +568,7 @@
                 name="itemsEditar[${id}][cant]"
                 class="form-control cantidad-editar"
                 step="0.01"
-                value="0"
+                value="1"
                 min="0.01"
                 required
                 oninput="calcularTotalSolEditar(this)">
@@ -584,9 +584,9 @@
         <td>
             <select 
                 name="itemsEditar[${id}][unidad]" 
-                class="form-select unidad-select-editar"
+                class="form-select unidad-select-editar required"
                 onchange="actualizarEquivalencia(this);calcularPrecioSugeridoEditar(this)">
-                <option value="0" data-equivalencia="1" data-medida-id="0">Seleccione</option>
+                
                 ${opcionesUnidad}
             </select>
         </td>
@@ -595,8 +595,8 @@
             <select 
                 name="itemsEditar[${id}][tipoPrecio]" 
                 class="form-select tipoPrecio-select-editar"
-                onchange="calcularPrecioSugeridoEditar(this)">
-                <option value="seleccionar" data-precio="0">seleccione</option>
+                onchange="calcularPrecioSugeridoEditar(this)" required>
+                <option value="" data-precio="0">seleccione</option>
                 <option value="minorista" data-precio="${d.preMin}">Min ${d.preMin * d.factor} x ${d.ur}</option>
                 <option value="mayorista" data-precio="${d.preMat}">May ${d.preMat * d.factor} x ${d.ur}</option>
                 <option value="distribuidor" data-precio="${d.preDis}">Dis ${d.preDis * d.factor} x ${d.ur}</option>

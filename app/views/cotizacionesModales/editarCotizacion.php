@@ -156,7 +156,7 @@
                     <div class="d-flex gap-2 align-items-center">
                         <button type="button"
                             class="btn btn-success rounded-pill px-4 fw-bold shadow-sm d-flex align-items-center"
-                            onclick="procederPago($('#totalCotizacionEditar').val(), $('#editar_cotizacion_id').val())">
+                            onclick="convertirToCompra($('#editar_cotizacion_id').val(), 1)">
                             <i class="bi bi-cart-check me-2"></i> Convertir a Venta
                         </button>
 
@@ -1056,15 +1056,107 @@
     /* =========================================================
        CONVERTIR A COMPRA
        ========================================================= */
-    async function convertirToCompra(data, id) {
+    // async function convertirToCompra(data, id) {
+    //     try {
+    //         const payload = {
+    //             accion: 'guardar_venta',
+    //             data: datost,
+    //             monto_pagado: 0,
+    //             metodo_pago:'Efectivo',
+    //             referencia: $('#referenciaPago').val() || '',
+    //             vendedor: $('#select-vendedor1').val() || 1,
+    //             idCotizacion: id,
+    //             descuento: 0,
+    //             observaciones: ''
+    //         };
+
+    //         const resp = await fetch(`${URL_CONTROLADOR_EDITAR}?action=guardar_venta&id=${id}`, {
+    //             method: 'POST',
+    //             headers: { 'Content-Type': 'application/json' },
+    //             body: JSON.stringify(payload)
+    //         });
+
+    //         const datos = await resp.json();
+
+    //         if (datos.status === 'success') {
+    //             // id de venta recién creada (ajusta la propiedad según tu backend)
+    //             const idVenta = datos.id_venta ?? datos.venta_id ?? datos.id ?? null;
+
+    //             Swal.fire({
+    //                 icon: 'success',
+    //                 title: 'Venta guardada',
+    //                 text: `Folio: ${datos.folio || ''}`,
+    //                 showDenyButton: true,
+    //                 showCancelButton: true,
+    //                 confirmButtonText: 'TICKET ',
+    //                 denyButtonText: 'REMISION',
+    //                 cancelButtonText: 'Cerrar',
+    //                 confirmButtonColor: '#198754',
+    //                 denyButtonColor: '#0d6efd',
+    //                 cancelButtonColor: '#6c757d'
+    //             }).then((result) => {
+    //                 let url = null;
+
+    //                 if (result.isConfirmed) {
+    //                     url = `/cfsistem/app/backend/ventas/ticket_venta.php?id=${idVenta}`;
+    //                 } else if (result.isDenied) {
+    //                     url = `/cfsistem/app/backend/ventas/ticketFormal.php?id=${idVenta}`;
+    //                 }
+
+    //                 // Si eligió un ticket → abrir en pestaña nueva
+    //                 if (url) {
+    //                     window.open(url, '_blank');
+    //                 }
+
+    //                 // Recargar siempre al cerrar el alert (eligió o canceló)
+    //                 setTimeout(() => location.reload(), 400);
+    //             });
+    //         } else {
+    //             Swal.fire({
+    //                 icon: 'error',
+    //                 title: 'Error al guardar',
+    //                 text: datos.message || 'Ocurrió un error inesperado',
+    //                 confirmButtonText: 'Cerrar'
+    //             });
+    //         }
+
+    //     } catch (e) {
+    //         console.error(e);
+    //     }
+    // }
+    async function convertirToCompra(id, vendedor = 1) {
+        const confirmacion = await Swal.fire({
+            icon: 'question',
+            title: '¿Convertir en venta?',
+            showCancelButton: true,
+            confirmButtonText: 'Confirmar',
+            cancelButtonText: 'Cancelar'
+        });
+        if (!confirmacion.isConfirmed) return;
+
         try {
+            // 1. Obtener los productos (antes lo hacía procederPago)
+            const respDetalle = await fetch(`${URL_CONTROLADOR_EDITAR}?action=obtenerDetalle&id=${id}`);
+            const detalle = await respDetalle.json();
+
+            if (!detalle.data || !detalle.data.length) {
+                throw new Error('No se encontraron productos para convertir.');
+            }
+
+            const productos = detalle.data.map(i => ({
+                ...i,
+                cantidadR: (parseFloat(i.cantidad) || 0) / (parseFloat(i.equivalencia) || 1),
+                entrega_hoy: 0
+            }));
+
+            // 2. Guardar la venta
             const payload = {
                 accion: 'guardar_venta',
-                data: datost,
-                monto_pagado: parseFloat($('#montoPago').val()) || 0,
-                metodo_pago: $('#metodoPago').val() || 'Efectivo',
-                referencia: $('#referenciaPago').val() || '',
-                vendedor: $('#select-vendedor1').val() || 1,
+                data: productos,
+                monto_pagado: 0,
+                metodo_pago: 'Efectivo',
+                referencia: '',
+                vendedor: vendedor,
                 idCotizacion: id,
                 descuento: 0,
                 observaciones: ''
@@ -1075,52 +1167,37 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
-
             const datos = await resp.json();
 
-            if (datos.status === 'success') {
-                // id de venta recién creada (ajusta la propiedad según tu backend)
-                const idVenta = datos.id_venta ?? datos.venta_id ?? datos.id ?? null;
-
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Venta guardada',
-                    text: `Folio: ${datos.folio || ''}`,
-                    showDenyButton: true,
-                    showCancelButton: true,
-                    confirmButtonText: 'TICKET ',
-                    denyButtonText: 'REMISION',
-                    cancelButtonText: 'Cerrar',
-                    confirmButtonColor: '#198754',
-                    denyButtonColor: '#0d6efd',
-                    cancelButtonColor: '#6c757d'
-                }).then((result) => {
-                    let url = null;
-
-                    if (result.isConfirmed) {
-                        url = `/cfsistem/app/backend/ventas/ticket_venta.php?id=${idVenta}`;
-                    } else if (result.isDenied) {
-                        url = `/cfsistem/app/backend/ventas/ticketFormal.php?id=${idVenta}`;
-                    }
-
-                    // Si eligió un ticket → abrir en pestaña nueva
-                    if (url) {
-                        window.open(url, '_blank');
-                    }
-
-                    // Recargar siempre al cerrar el alert (eligió o canceló)
-                    setTimeout(() => location.reload(), 400);
-                });
-            } else {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Error al guardar',
-                    text: datos.message || 'Ocurrió un error inesperado',
-                    confirmButtonText: 'Cerrar'
-                });
+            if (datos.status !== 'success') {
+                throw new Error(datos.message || 'Ocurrió un error inesperado');
             }
+
+            // 3. Ofrecer ticket o remisión
+            const idVenta = datos.id_venta ?? datos.venta_id ?? datos.id;
+
+            const result = await Swal.fire({
+                icon: 'success',
+                title: 'Venta guardada',
+                text: `Folio: ${datos.folio || ''}`,
+                showDenyButton: true,
+                showCancelButton: true,
+                confirmButtonText: 'TICKET',
+                denyButtonText: 'REMISION',
+                cancelButtonText: 'Cerrar'
+            });
+
+            if (result.isConfirmed) {
+                window.open(`/cfsistem/app/backend/ventas/ticket_venta.php?id=${idVenta}`, '_blank');
+            } else if (result.isDenied) {
+                window.open(`/cfsistem/app/backend/ventas/ticketFormal.php?id=${idVenta}`, '_blank');
+            }
+
+            setTimeout(() => location.reload(), 400);
 
         } catch (e) {
             console.error(e);
+            Swal.fire('Error al guardar', e.message, 'error');
         }
-    }</script>
+    }
+</script>

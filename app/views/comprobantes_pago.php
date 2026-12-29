@@ -1129,7 +1129,11 @@ error_reporting(E_ALL);
             });
 
             const contenido = clon.outerHTML;
-            const folio = document.getElementById("print-folio")?.innerText || "Comprobante";
+            const folioTexto = (document.getElementById("print-folio")?.innerText || "").trim();
+            const folioLimpio = folioTexto.replace(/[^0-9]/g, '');
+            const folioEtiqueta = folioLimpio ? folioLimpio.padStart(5, '0') : 'SIN_FOLIO';
+            const nombreArchivo = `Comprobante_${folioEtiqueta}`;
+            const tituloDocumento = folioTexto || nombreArchivo;
             const esMovil = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
             const estilosTicket = `
@@ -1226,40 +1230,6 @@ error_reporting(E_ALL);
     #areaImpresion .contenido-impresion > div:nth-child(5) { margin-top: 6px !important; font-size: 0.8rem !important; }
 `;
 
-            // Ajusta el espaciado entre bloques para llenar media carta respetando 10 mm superiores.
-            function ajustarAMediaCarta(doc) {
-                const area = doc.getElementById('areaImpresion');
-                if (!area) return;
-
-                const contenido = area.querySelector('.contenido-impresion') || area;
-                const pxPorMm = 96 / 25.4;
-                const margenSupPx = 10 * pxPorMm;
-                const maxAltoPx = (139.7 * pxPorMm) - margenSupPx; // ~490 px
-
-                contenido.style.transform = '';
-                contenido.style.transformOrigin = '';
-                contenido.style.zoom = '';
-                contenido.style.marginTop = '10px';
-                contenido.style.paddingTop = '10px';
-                contenido.style.gap = '10px';
-                area.style.marginTop = '10mm';
-
-                const bloques = Array.from(contenido.children);
-                if (bloques.length > 1) {
-                    contenido.style.gap = '0px';
-                    const altoSinGap = bloques.reduce((acc, el) => acc + el.getBoundingClientRect().height, 0);
-                    const huecoLibre = maxAltoPx - altoSinGap;
-
-                    if (huecoLibre > 0) {
-                        const gap = huecoLibre / (bloques.length - 4);
-                        contenido.style.gap = `${gap.toFixed(1)}px`;
-                    } else if (contenido.scrollHeight > maxAltoPx) {
-                        const escala = maxAltoPx / contenido.scrollHeight;
-                        contenido.style.transformOrigin = 'top center';
-                        contenido.style.transform = `scale(${escala})`;
-                    }
-                }
-            }
             const ticketHTML = `
         <div id="areaImpresion">
             <img src="/cfsistem/public/assets/logo.png"
@@ -1293,13 +1263,11 @@ error_reporting(E_ALL);
                         await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
                     }
 
-                    // Contenedor temporal fuera de pantalla
                     const temp = document.createElement('div');
                     temp.style.cssText = 'position:fixed;left:-9999px;top:0;width:80mm;background:#fff;';
                     temp.innerHTML = `<style>${estilosTicket}</style>${ticketHTML}`;
                     document.body.appendChild(temp);
 
-                    // Esperar a que cargue el logo
                     await Promise.all(Array.from(temp.querySelectorAll('img')).map(img =>
                         img.complete && img.naturalWidth > 0
                             ? Promise.resolve()
@@ -1308,7 +1276,6 @@ error_reporting(E_ALL);
                             })
                     ));
 
-                    // 2 frames de paint
                     await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
 
                     const area = temp.querySelector('#areaImpresion');
@@ -1336,7 +1303,7 @@ error_reporting(E_ALL);
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = 'Comprobante.pdf';
+                    a.download = `${nombreArchivo}.pdf`;
                     a.style.display = 'none';
                     document.body.appendChild(a);
                     a.click();
@@ -1357,6 +1324,7 @@ error_reporting(E_ALL);
             // ============================================================
             // ESCRITORIO: iframe oculto (no abre ventana, no traba el sistema)
             // ============================================================
+            const tituloOriginal = document.title;
             const iframe = document.createElement('iframe');
             iframe.setAttribute('aria-hidden', 'true');
             iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
@@ -1369,7 +1337,7 @@ error_reporting(E_ALL);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${folio}</title>
+    <title>${nombreArchivo}</title>
     <link rel="icon" type="image/png" href="/cfsistem/public/assets/logo.png">
     <link rel="shortcut icon" href="/cfsistem/public/assets/logo.png" type="image/png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
@@ -1383,20 +1351,18 @@ error_reporting(E_ALL);
 
             const win = iframe.contentWindow;
 
-            // Limpieza idempotente (elimina el iframe una sola vez)
             let limpiado = false;
             const limpiar = () => {
                 if (limpiado) return;
                 limpiado = true;
+                document.title = tituloOriginal;
                 if (iframe && iframe.parentNode) {
                     iframe.parentNode.removeChild(iframe);
                 }
             };
 
-            // Registrar el cierre ANTES de imprimir (esto es lo que antes fallaba)
             win.onafterprint = limpiar;
 
-            // Esperar a que carguen las imágenes (logo)
             const imgs = Array.from(iframe.contentDocument.images || []);
             const esperarImagenes = Promise.all(imgs.map(img =>
                 img.complete && img.naturalWidth > 0
@@ -1406,10 +1372,11 @@ error_reporting(E_ALL);
                     })
             ));
 
-            // Carrera: o cargan todas las imágenes, o pasan 1.5 s como máximo
             Promise.race([esperarImagenes, new Promise(res => setTimeout(res, 1500))])
                 .then(() => {
                     requestAnimationFrame(() => {
+                        document.title = nombreArchivo;
+                        win.document.title = nombreArchivo;
                         try {
                             win.focus();
                             win.print();
@@ -1417,8 +1384,7 @@ error_reporting(E_ALL);
                             console.error('Error al imprimir:', e);
                             limpiar();
                         }
-                        // Respaldo: si onafterprint no se disparó, limpiar igualmente
-                        setTimeout(limpiar, 2000);
+                        setTimeout(limpiar, 4000);
                     });
                 });
         }
