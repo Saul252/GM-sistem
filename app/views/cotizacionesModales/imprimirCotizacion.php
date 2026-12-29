@@ -381,25 +381,24 @@ ${html}
     function ejecutarImpresion(vendedor, cliente, html, id, totalGeneral) {
         const fecha = "<?= date('d/m/Y') ?>";
         const contenidoArea = cotizacion_buildAreaHTML(vendedor, cliente, html, id, totalGeneral, fecha);
+        const nombreArchivo = `cotizacion_${id}`;
 
         const esMovil = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
-        // ---------- MÓVIL: PDF con html2pdf sobre un contenedor temporal en la misma página ----------
+        // ---------- MÓVIL: PDF con html2pdf ----------
         if (esMovil) {
             cotizacion_cargarHtml2pdf().then(() => {
-                // Contenedor temporal fuera de pantalla
                 const temp = document.createElement('div');
                 temp.id = 'cotizacion_temp_pdf';
                 temp.style.cssText = 'position: fixed; left: -9999px; top: 0; width: 900px; background:#fff; padding: 20px; box-sizing: border-box;';
                 temp.innerHTML = contenidoArea;
                 document.body.appendChild(temp);
 
-                // Esperar un poco a que carguen imágenes y estilos
                 setTimeout(() => {
                     const elementoParaConvertir = temp.querySelector('#areaImpresion');
                     const opciones = {
                         margin: 1,
-                        filename: `Cotizacion_${id}.pdf`,
+                        filename: `${nombreArchivo}.pdf`,
                         image: { type: 'jpeg', quality: 0.98 },
                         html2canvas: { scale: 2, useCORS: true },
                         jsPDF: { unit: 'cm', format: 'letter', orientation: 'portrait' }
@@ -419,79 +418,52 @@ ${html}
             return;
         }
 
-        // ---------- ESCRITORIO: iframe oculto (no abre ventana, no traba el sistema) ----------
+        // ---------- ESCRITORIO: iframe oculto ----------
         const iframe = document.createElement('iframe');
         iframe.setAttribute('aria-hidden', 'true');
-        iframe.style.position = 'fixed';
-        iframe.style.right = '0';
-        iframe.style.bottom = '0';
-        iframe.style.width = '0';
-        iframe.style.height = '0';
-        iframe.style.border = '0';
-        iframe.style.visibility = 'hidden';
+        iframe.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0; visibility:hidden;';
         document.body.appendChild(iframe);
 
         const doc = iframe.contentWindow.document;
         doc.open();
         doc.write(`
-        <html>
-            <head>
-                <title>COTIZACION ${id}</title>
-                <link rel="icon" type="image/png" href="/cfsistem/public/assets/logo.png">
-                <link rel="shortcut icon" href="/cfsistem/public/assets/logo.ico" type="image/x-icon">
-                <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-                <style>
-                    body { font-family: 'Inter', sans-serif;  }
-                    .table-bordered th, .table-bordered td { border: 1px solid #000 !important; }
-                    .fw-bold { font-weight: bold !important; }
-                    @media print {
-                        .no-print { display: none; }
-                    }
-                    @page { 
-                        margin: 0;
-                    }
-                    body { 
-                        padding: 1.5cm;
-                    }
-                    .firma-linea { border-top: 1px solid #000; margin-top: 50px; text-align: center; padding-top: 5px; font-size: 12px; }
-                </style>
-            </head>
-            <body>
-                <img
-                    src="/cfsistem/public/assets/logo.ico"
-                    style="
-                        position: fixed;
-                        top: 30%;
-                        left: 50%;
-                        transform: translate(-50%, -50%);
-                        width: 240px;
-                        opacity: 0.08;
-                        z-index: -1;
-                        pointer-events: none;
-                    "
-                >
-                ${contenidoArea}
-            </body>
-        </html>
-        `);
+    <html>
+        <head>
+            <title>${nombreArchivo}</title>
+            <link rel="icon" type="image/png" href="/cfsistem/public/assets/logo.png">
+            <link rel="shortcut icon" href="/cfsistem/public/assets/logo.ico" type="image/x-icon">
+            <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+            <style>
+                body { font-family: 'Inter', sans-serif; padding: 1.5cm; }
+                .table-bordered th, .table-bordered td { border: 1px solid #000 !important; }
+                .fw-bold { font-weight: bold !important; }
+                @media print { .no-print { display: none; } }
+                @page { margin: 0; }
+                .firma-linea { border-top: 1px solid #000; margin-top: 50px; text-align: center; padding-top: 5px; font-size: 12px; }
+            </style>
+        </head>
+        <body>
+            <img src="/cfsistem/public/assets/logo.ico"
+                style="position: fixed; top: 30%; left: 50%; transform: translate(-50%, -50%); width: 240px; opacity: 0.08; z-index: -1; pointer-events: none;">
+            ${contenidoArea}
+        </body>
+    </html>
+    `);
         doc.close();
 
         const win = iframe.contentWindow;
+        const tituloOriginal = document.title;
 
-        // Limpieza idempotente: elimina el iframe del DOM una sola vez
         let limpiado = false;
         const limpiar = () => {
             if (limpiado) return;
             limpiado = true;
-            if (iframe && iframe.parentNode) {
-                iframe.parentNode.removeChild(iframe);
-            }
+            document.title = tituloOriginal;
+            iframe.remove();
         };
 
-        // Registrar el cierre ANTES de imprimir (esto es lo que antes fallaba)
         win.onafterprint = limpiar;
 
-        // Esperar a que carguen las imágenes (logo, marca de agua) antes de imprimir
         const imgs = Array.from(iframe.contentDocument.images || []);
         const esperarImagenes = Promise.all(
             imgs.map(img =>
@@ -505,11 +477,11 @@ ${html}
             )
         );
 
-        // Carrera: o cargan todas las imágenes, o pasan 1.5 s como máximo
         Promise.race([esperarImagenes, new Promise(res => setTimeout(res, 1500))])
             .then(() => {
                 requestAnimationFrame(() => {
                     try {
+                        document.title = nombreArchivo;
                         win.focus();
                         win.print();
                     } catch (e) {
@@ -517,7 +489,7 @@ ${html}
                         limpiar();
                     }
 
-                    // Respaldo: si onafterprint no se disparó, limpiar igualmente
+                    // Respaldo por si onafterprint no se dispara
                     setTimeout(limpiar, 2000);
                 });
             });
