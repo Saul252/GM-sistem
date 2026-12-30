@@ -43,6 +43,7 @@ class AlmacenController
             // 1. Cargamos el catálogo y almacenes para los selectores/tablas
             $categorias = $this->model->getCategorias();
             $almacenes = $this->model->getAlmacenes($almacen_usuario);
+            $almacenes_destino = $this->model->getAlmacenes(0);
             $almacenesIngreso = $this->model->getAlmacenes($almacen_usuario);
 
             $inversion = $this->model->inversion($almacen_usuario);

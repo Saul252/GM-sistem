@@ -31,6 +31,7 @@ try {
         case 'resumen':
 
             $almacen_id = intval($_GET['almacen_id'] ?? 0);
+            $id_almacen_origen = intval($_GET['id_almacen_origen'] ?? 0);
             $fecha_inicio = $_GET['fecha_inicio'] ?? null;
             $fecha_fin = $_GET['fecha_fin'] ?? null;
 
@@ -38,6 +39,7 @@ try {
                 $usuario_id,
                 $rol_id,
                 $almacen_id,
+                $id_almacen_origen,
                 $fecha_inicio,
                 $fecha_fin
             );

@@ -199,7 +199,7 @@ class MovimientoModel
 
         return $ids; // Ahora regresa un array, ej: [45, 46, 47]
     }
-    public function obtenerMovimientosPorRol($usuario_id, $rol_id, $almacen_id = null, $fecha_inicio = null, $fecha_fin = null)
+    public function obtenerMovimientosPorRol($usuario_id, $rol_id, $almacen_id = null, $id_almacen_origen = null, $fecha_inicio = null, $fecha_fin = null)
     {
         try {
 
@@ -254,11 +254,24 @@ class MovimientoModel
             $whereFecha = " AND m.fecha BETWEEN '$fechaIniSql' AND '$fechaFinSql' ";
 
             // =====================================================
-            // 🔹 FILTROS POR ALMACÉN
-            // =====================================================
-            $whereArribos = $esAdmin ? "" : "AND m.almacen_destino_id = $id_almacen";
-            $whereEnvios = $esAdmin ? "" : "AND m.almacen_origen_id  = $id_almacen";
+            // 🔹 FILTROS POR ALMACÉN $_SESSION['almacen_id']
+            $sesion = intval($_SESSION['almacen_id'] ?? -1);
+            if ($sesion < 0) {
+                return ['status' => true, 'data' => $response];
+            }
 
+            $destino = intval($almacen_id);        // filtro de recibo, 0 = todos
+            $origen = intval($id_almacen_origen); // filtro de envío, 0 = todos
+
+            // Admin: usa los filtros. Usuario: su almacén queda fijo
+            $destinoArribos = $sesion === 0 ? $destino : $sesion;
+            $origenEnvios = $sesion === 0 ? $origen : $sesion;
+
+            $whereArribos = $destinoArribos > 0 ? "AND m.almacen_destino_id = $destinoArribos" : "";
+            $whereArribosOrigen = $origen > 0 ? "AND m.almacen_origen_id = $origen" : "";
+
+            $whereEnvios = $origenEnvios > 0 ? "AND m.almacen_origen_id = $origenEnvios" : "";
+            $whereEnviosOrigen = $destino > 0 ? "AND m.almacen_destino_id = $destino" : ""; // aquí filtra destino
             // =====================================================
             // 🔹 ARRIBOS INDIVIDUALES
             // =====================================================
@@ -298,6 +311,7 @@ JOIN almacenes a
             AND tm_ind.movimiento_id IS NULL
 
             $whereArribos
+            $whereArribosOrigen
             $whereFecha
 
             ORDER BY m.fecha DESC
@@ -356,6 +370,7 @@ JOIN almacenes a
             AND m.usuario_recibe_id IS NULL
 
             $whereArribos
+            $whereArribosOrigen
             $whereFecha
 
             GROUP BY
@@ -387,12 +402,14 @@ JOIN almacenes a
             SELECT 
                 m.id, 
                 m.fecha, 
+                m.almacen_destino_id,
                 p.nombre AS producto,
                 p.factor_conversion, 
                 p.unidad_reporte, 
                 p.unidad_medida as unidad_medida ,
                 m.cantidad, 
                 ad.nombre AS destino, 
+                ad_origen.nombre as origen,
                 m.usuario_recibe_id
 
             FROM movimientos m
@@ -402,6 +419,8 @@ JOIN almacenes a
 
             JOIN almacenes ad 
                 ON m.almacen_destino_id = ad.id
+ JOIN almacenes ad_origen 
+                ON m.almacen_origen_id = ad_origen.id
 
             LEFT JOIN traspaso_masivo tm_ind 
                 ON tm_ind.movimiento_id = m.id
@@ -410,6 +429,7 @@ JOIN almacenes a
             AND tm_ind.movimiento_id IS NULL
 
             $whereEnvios
+            $whereEnviosOrigen
             $whereFecha
 
             ORDER BY m.fecha DESC
@@ -467,6 +487,7 @@ JOIN almacenes a
             WHERE m.tipo = 'traspaso'
 
             $whereEnvios
+            $whereEnviosOrigen
             $whereFecha
 
             GROUP BY

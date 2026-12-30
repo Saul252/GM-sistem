@@ -101,22 +101,39 @@
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-
-                <?php if ($_SESSION['rol_id'] == 1): ?>
-                    <div class="row mb-3 border-subtle p-3 rounded border">
-                        <div class="col-md-6">
-                            <label class="form-label fw-bold">Ver movimientos del Almacén:</label>
-                            <select id="admin_filtro_almacen" class="form-select" onchange="cargarTraspasos()">
-                                <option value="">Seleccione un almacén para autorizar...</option>
-                                <?php foreach ($almacenes as $a): ?>
-                                    <option value="<?= $a['id'] ?>">
-                                        <?= $a['nombre'] ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
+                <div class="row mb-3 border-subtle p-3 rounded border">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Almacen origen:</label>
+                        <select id="admin_filtro_almacen_origen" class="form-select" onchange="cargarTraspasos()">
+                            <option value="">Seleccione un almacén origen...</option>
+                            <?php foreach ($almacenes as $a): ?>
+                                <option value="<?= $a['id'] ?>">
+                                    <?= $a['nombre'] ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
                     </div>
-                <?php endif; ?>
+
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Almacen destino:</label>
+                        <select id="admin_filtro_almacen" class="form-select" onchange="cargarTraspasos()">
+                            <option value="">Seleccione un almacén destino...</option>
+                            <?php foreach ($almacenes_destino as $a): ?>
+                                <option value="<?= $a['id'] ?>">
+                                    <?= $a['nombre'] ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+
+
+                </div>
+
+
+
+
 
                 <!-- ✅ FIX: Inputs de fecha con valores por defecto = mes actual -->
                 <div class="row g-3 mb-3 align-items-end">
@@ -628,6 +645,7 @@
 <script>
     function cargarTraspasos() {
         const almacenId = document.getElementById('admin_filtro_almacen')?.value || '';
+        const almacenId_origen = document.getElementById('admin_filtro_almacen_origen')?.value || '';
         const contenedorArribos = document.getElementById('contenedor-arribos');
         const contenedorEnvios = document.getElementById('contenedor-envios');
 
@@ -640,7 +658,8 @@
 
         const params = new URLSearchParams({
             action: 'resumen',
-            almacen_id: almacenId
+            almacen_id: almacenId,
+            id_almacen_origen: almacenId_origen
         });
         if (fechaInicio) params.append('fecha_inicio', fechaInicio);
         if (fechaFin) params.append('fecha_fin', fechaFin);
@@ -648,6 +667,7 @@
         fetch(`/cfsistem/app/controllers/traspasosController.php?${params.toString()}`)
             .then(r => r.json())
             .then(data => {
+                console.log(data);
 
                 // --- CONVERSIÓN VISUAL ---
                 const formatearCantidad = (cant, factor, unidadReporte, unidadMedida) => {
@@ -828,7 +848,7 @@
                                         ${renderProductosMasivo(mov.productos_lista, mov.id_traspaso_id, 'envio')}
                                     </td>
                                     <td>Varios productos</td>
-                                    <td>${escaparHtmlTicketMasivo(mov.destino || '')}</td>
+                                    <td>${escaparHtmlTicketMasivo(mov.origen || '')} =>${escaparHtmlTicketMasivo(mov.destino || '')} </td>
                                     <td>
                                         <span class="badge ${badgeClass}">${escaparHtmlTicketMasivo(mov.estado || '')}</span><br>
                                         <small class="text-body-secondary" style="font-size:0.7rem">
@@ -863,7 +883,7 @@
                                     </td>
                                     <td>${escaparHtmlTicketMasivo(mov.producto || '')}</td>
                                     <td>${cantDisplay}</td>
-                                    <td>${escaparHtmlTicketMasivo(mov.destino || '')}</td>
+                                    <td>${escaparHtmlTicketMasivo(mov.origen || '')}=>${escaparHtmlTicketMasivo(mov.destino || '')}</td>
                                     <td><span class="badge ${badgeClass}">${escaparHtmlTicketMasivo(mov.estado || '')}</span></td>
                                     <td>
                                         <button type="button" class="btn btn-sm btn-success" onclick="mostrarTicketTraspaso(${movId}, '')">
