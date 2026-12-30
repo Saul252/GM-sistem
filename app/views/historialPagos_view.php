@@ -826,6 +826,19 @@
 
                     // Generar las filas de la tabla de pagos
                     let filasHtml = data.map(p => {
+                        const puedeEliminarPago = <?= json_encode(
+                            intval($_SESSION['almacen_id_defecto'] ?? -1) === 0
+                            || intval($_SESSION['usuario_id'] ?? 0) === 1
+                        ) ?>;
+                        let elimina = puedeEliminarPago ? `
+    <button type="button"
+            class="btn btn-sm btn-outline-danger rounded-3 border-0"
+            onclick="eliminarPago(${p.id})"
+            data-bs-toggle="tooltip"
+            title="Eliminar pago">
+        <i class="bi bi-trash fs-6"></i>
+    </button>
+` : '';
                         let monto = parseFloat(p.monto) || 0;
                         let ventaTotal = parseFloat(p.venta_total) || 0;
 
@@ -863,15 +876,10 @@
                 title="Ver detalle de la venta">
             <i class="bi bi-eye-fill fs-6"></i>
         </button>
+        ${elimina}
 
         <!-- Botón Eliminar Pago -->
-        <button type="button" 
-                class="btn btn-sm btn-outline-danger rounded-3 border-0" 
-                onclick="eliminarPago(${p.id})"
-                data-bs-toggle="tooltip" 
-                title="Eliminar pago">
-            <i class="bi bi-trash fs-6"></i>
-        </button>
+       
     </div>
 </td>
     </tr>`;

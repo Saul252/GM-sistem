@@ -204,8 +204,18 @@ $modulos = [
 
             <?php foreach ($modulos as $grupo): ?>
                 <?php
-                $submodulosPermitidos = array_filter($grupo['submodulos'], function ($sub) {
-                    return puedeVerModulo($sub['id']);
+
+                $submodulosPermitidos = array_filter($grupo['submodulos'], function ($m) {
+                    if ($m['id'] === 'registrarPagos') {
+                        $almacenDefecto = intval($_SESSION['almacen_id_defecto'] ?? -1);
+                        $usuarioId = intval($_SESSION['usuario_id'] ?? 0);
+
+                        if ($almacenDefecto !== 0 && $usuarioId !== 1) {
+                            return false;
+                        }
+                    }
+
+                    return puedeVerModulo($m['id']);
                 });
 
                 if (empty($submodulosPermitidos))
