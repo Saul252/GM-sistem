@@ -143,36 +143,41 @@
                         <!-- Herramientas -->
                         <div class="dropdown position-relative flex-grow-1 flex-md-grow-0">
                             <button type="button"
-                                class="btn btn-sm btn-light px-3 rounded-pill fw-medium d-flex align-items-center justify-content-center gap-2 btn-apple dropdown-toggle w-100"
+                                class="btn btn-sm bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 rounded-pill fw-semibold d-flex align-items-center justify-content-center gap-2 dropdown-toggle w-100"
                                 data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="bi bi-tools"></i> Herramientas
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow-sm rounded-3 border-0">
                                 <li>
-                                    <button class="btn btn-success dropdown-item d-flex align-items-center gap-2"
-                                        onclick="exportarTablaExcel()">
-                                        <i class="bi bi-file-earmark-excel me-1"></i> Exportar Inventario a Excel
-                                    </button>
-                                </li>
-                                <li>
                                     <button class="dropdown-item d-flex align-items-center gap-2" data-bs-toggle="modal"
                                         onclick="abrirModalInventarioInicial()">
-                                        <i class="bi bi-sliders"></i> Cargar Inventario por producto
+                                        <i class="bi bi-sliders text-warning"></i> Cargar Inventario por producto
                                     </button>
                                 </li>
+                                <hr class="dropdown-divider">
                                 <li>
                                     <button class="dropdown-item d-flex align-items-center gap-2"
                                         onclick="descargarProductos()">
-                                        <i class="bi bi-download"></i> Descargar Excel para carga masiva
+                                        <i class="bi bi-download text-success"></i> Descargar Excel para carga de
+                                        stock
+                                        masiva
                                     </button>
                                 </li>
                                 <li>
-                                    <hr class="dropdown-divider">
+
                                 </li>
                                 <li>
                                     <button class="dropdown-item d-flex align-items-center gap-2"
                                         onclick="abrirModalCargarCSV()">
-                                        <i class="bi bi-filetype-csv"></i> Cargar Inventario masivo
+                                        <i class="bi bi-filetype-csv text-danger"></i> Cargar stock masivo
+                                    </button>
+                                </li>
+                                <hr class="dropdown-divider">
+                                <li>
+                                    <button type="button" id="btnImportar"
+                                        class="dropdown-item d-flex align-items-center gap-2" data-bs-toggle="modal"
+                                        data-bs-target="#modalImportarProductos">
+                                        <i class="bi bi-upload me-2"></i>Carga masiva de productos
                                     </button>
                                 </li>
                             </ul>
@@ -255,6 +260,7 @@
     <?php require_once __DIR__ . '/almacenes/ModalTraspasoMasivo.php'; ?>
     <?php require_once __DIR__ . '/almacenes/ModalAgregarProducto.php'; ?>
     <?php require_once __DIR__ . '/almacenes/ModalEditarProducto.php'; ?>
+    <?php require_once __DIR__ . '/almacenes/cargarProductosMasivoModal.php'; ?>
     <?php require_once __DIR__ . '/productos/modalMedidasAdicionales.php' ?>
     <?php require_once __DIR__ . '/productos/modalListaMedidas.php' ?>
 
